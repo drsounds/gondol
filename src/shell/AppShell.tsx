@@ -20,6 +20,7 @@ import { isDesktopApp } from "./desktopApp";
 import { isMac } from "../navigation/shortcuts";
 import { showToast } from "./clipboard";
 import { installRowLists } from "../entities/rowList";
+import { installHermes } from "../hermes/install";
 
 const NAV_COLLAPSED_STORAGE_KEY = "cashflow-nav-collapsed";
 
@@ -146,6 +147,10 @@ export function AppShell({
     () => installRowLists({ copied: (count) => t("lists.copied", { count }), showToast, openUri: (uri) => openUriRef.current?.(uri) }),
     [t],
   );
+  // hm:// URIs: fetch() in the page, the Electron shell's protocol handler, hm:// links (hermes/).
+  const navigateRef = useRef(onNavigate);
+  navigateRef.current = onNavigate;
+  useEffect(() => installHermes({ navigate: (path) => navigateRef.current(path) }), []);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navSections = useAppNavigation(intlLocale);
   const canCreate = useSiteOffers()({ aspects: ["create"] });

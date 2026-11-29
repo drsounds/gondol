@@ -327,6 +327,11 @@ interface SiteValue {
 /** The site SiteProvider resolved last, for code outside React (oauthReturnUrl's default). */
 let currentSite: SiteConfig | null = null;
 
+/** The site resolved for this page (null: none, or not resolved yet), for code outside React. */
+export function getCurrentSite(): SiteConfig | null {
+  return currentSite;
+}
+
 const SiteContext = createContext<SiteValue>({ domain: null, site: null, loading: false, checking: false, endPreview: () => {}, previewing: false });
 
 export function SiteProvider({ children }: { children: ReactNode }) {

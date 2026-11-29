@@ -35,6 +35,37 @@ interface ElectronBridge {
   appSource(): Promise<AppSourceInfo>;
   setAppSource(source: AppSource): Promise<void>;
   setDeveloperMode(enabled: boolean): Promise<void>;
+  /** The shell's hm:// protocol handler, handing requests to this page (hermes/install.ts); older shells have none. */
+  hermes?: ElectronHermesBridge;
+}
+
+/** A request another page (or this one) made to hm://, as Electron's protocol handler forwards it. */
+export interface ElectronHermesRequest {
+  id: number;
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
+/**
+ * How the Electron shell's hm:// handler and the page talk: the shell sends requests (and
+ * cancellations of SUB streams), the page answers with the status and headers, then the body in
+ * text chunks (a SUB's events as they come) and the end.
+ */
+export interface ElectronHermesBridge {
+  onRequest(listener: (request: ElectronHermesRequest) => void): () => void;
+  onCancel(listener: (id: number) => void): () => void;
+  respond(id: number, head: { status: number; headers: Record<string, string> }): void;
+  chunk(id: number, text: string): void;
+  end(id: number, error?: string): void;
+  /** Tells the shell this page answers hm:// now (it holds requests until then). */
+  ready(): void;
+}
+
+/** The Electron shell's hm:// bridge, when the page runs in one that has it. */
+export function electronHermesBridge(): ElectronHermesBridge | undefined {
+  return electron()?.hermes;
 }
 
 function electron(): ElectronBridge | undefined {
