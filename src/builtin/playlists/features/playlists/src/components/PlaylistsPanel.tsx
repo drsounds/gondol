@@ -559,6 +559,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   const [pasting, setPasting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const playGeneration = useRef(0);
   const editing = itemModal.mode === "edit" ? findByEntityKey(items, itemModal.id) : undefined;
   const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" });
   const selected = new Set(selection.ids);
@@ -802,10 +803,13 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
 
   /** Plays the playlist from `item` (or the start), queueing everything playable after it. */
   async function playFrom(item?: PlaylistItem) {
+    const generation = ++playGeneration.current;
     const from = item ? items.findIndex((i) => i.id === item.id) : 0;
     const head = await requestsFor(items.slice(Math.max(0, from), Math.max(0, from) + 1));
+    if (generation !== playGeneration.current) return true;
     if (item && head.length === 0) return false;
     const rest = await requestsFor(items.slice(Math.max(0, from) + 1));
+    if (generation !== playGeneration.current) return true;
     const all = [...head, ...rest];
     if (all.length === 0) {
       showToast(t("playlists.nothingToPlay"));
@@ -1069,7 +1073,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               const many = acting.length > 1;
               const musik = isMusikItem(uri);
               const actions: MenuAction[] = [
-                { key: "play", label: t("playback.play"), onSelect: () => void playFrom(item) },
+                { key: "play", label: t("playback.play"), onSelect: () => void playFrom(item).then((played) => { if (!played) showToast(t("playlists.nothingToPlay")); }) },
                 { key: "play-next", label: t("playlists.playNext"), onSelect: () => void queueItems(acting, true) },
                 { key: "queue", label: t("playlists.addToQueue"), onSelect: () => void queueItems(acting, false) },
                 ...(openable && !musik ? [{ key: "open", label: link ? t("playlists.openLink") : t("actions.open"), onSelect: () => openItem(item) }] : []),
@@ -1327,7 +1331,8 @@ function LinkItemRow(props: ItemRowProps) {
         )
       }
       onOpen={onOpen}
-      onPlay={onPlay}
+      onPlay={playback.canPlay(item.uri) ? onPlay : undefined}
+      playOnDoubleClick={false}
       actions={actions}
     />
   );
