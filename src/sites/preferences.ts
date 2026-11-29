@@ -21,6 +21,8 @@ export const SITE_PREFERENCES = [
   "sheetStyle",
   "activeTab",
   "tableLines",
+  "menuRing",
+  "playButton",
   "loadingBar",
   "menuFade",
   "staggeredTransitions",
@@ -40,7 +42,7 @@ export type SitePreference = (typeof SITE_PREFERENCES)[number];
 
 const LEGACY_LOCKED: readonly SitePreference[] = ["desktopLayout", "layoutStyle"];
 
-const BOOLEAN_PREFERENCES: readonly SitePreference[] = ["sidebarLibrary", "darkTabBar", "darkFrame", "fadingTabBar", "tableLines", "loadingBar", "menuFade", "staggeredTransitions", "headerFade", "headerParallax", "highContrast", "hideSoftDeletedEntities", "hideFutureEntities", "developerMode"];
+const BOOLEAN_PREFERENCES: readonly SitePreference[] = ["sidebarLibrary", "darkTabBar", "darkFrame", "fadingTabBar", "tableLines", "menuRing", "loadingBar", "menuFade", "staggeredTransitions", "headerFade", "headerParallax", "highContrast", "hideSoftDeletedEntities", "hideFutureEntities", "developerMode"];
 
 /** Preferences whose value is an object (per entity type). */
 const OBJECT_PREFERENCES: readonly SitePreference[] = ["entityHeaders"];

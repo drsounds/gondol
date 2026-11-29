@@ -56,13 +56,16 @@
 }
 .entity-view__like:hover { color: var(--bungalow-color-ink); }
 .entity-view__like[aria-pressed="true"] { color: var(--bungalow-color-primary); }
+/* The "⋯" has a ring only with the menuRing preference (data-menu-ring). */
 .entity-view__more .action-menu-trigger {
-  border: 2px solid currentColor;
   border-radius: 50%;
   color: var(--bungalow-color-muted);
   height: 2.5rem;
   width: 2.5rem;
 }
+.entity-view__more .action-menu-trigger svg { height: 1.5rem; width: 1.5rem; }
+:root[data-menu-ring] .entity-view__more .action-menu-trigger { border: 2px solid currentColor; }
+:root[data-menu-ring] .entity-view__more .action-menu-trigger svg { height: 16px; width: 16px; }
 .entity-view__more .action-menu-trigger:hover { color: var(--bungalow-color-ink); }
 .entity-view__share {
   align-items: center;
@@ -103,6 +106,9 @@
 .entity-view__play svg { height: 1.6rem; margin-left: 0.15rem; width: 1.6rem; }
 .entity-view__play:hover:not(:disabled) { transform: scale(1.04); }
 .entity-view__play:disabled { cursor: default; opacity: 0.4; }
+/* The playButton preference "end" (data-play-button) puts it last, at the far end of the toolbar. */
+:root[data-play-button="end"] .entity-view__actions > .entity-view__play { margin-inline-start: auto; order: 1; }
+:root[data-play-button="end"] .entity-view__actions > .entity-view__play ~ .entity-view__extra { margin-inline-start: 0; }
 .entity-view__extra { align-items: center; display: flex; flex-wrap: wrap; gap: var(--bungalow-space-2); margin-left: auto; }
 @media (max-width: 40rem) {
   .entity-view__hero-main { align-items: flex-start; gap: var(--bungalow-space-4); }
