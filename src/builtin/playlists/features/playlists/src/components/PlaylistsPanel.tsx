@@ -808,7 +808,12 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
     const from = item ? items.findIndex((i) => i.id === item.id) : 0;
     for (let index = Math.max(0, from); index < items.length; index++) {
       const current = items[index];
-      const [request] = await requestsFor([current]);
+      const title = current.title ?? labelFor(labels, current.uri) ?? current.uri;
+      const target = await findEntityTarget({ uri: current.uri, title });
+      if (generation !== playGeneration.current) return true;
+      const request = target && ("request" in target
+        ? target.request
+        : target.player.id === "music" ? await playback.requestForDirect(target.item.uri, target.item.title) : null);
       if (generation !== playGeneration.current) return true;
       if (request) {
         const rest = await requestsFor(items.slice(index + 1));
@@ -816,9 +821,6 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
         await playback.playQueue([request, ...rest], 0, playContext);
         return true;
       }
-      const title = current.title ?? labelFor(labels, current.uri) ?? current.uri;
-      const target = await findEntityTarget({ uri: current.uri, title });
-      if (generation !== playGeneration.current) return true;
       if (target) return playEntityTarget(target, title);
       if (item) return false;
     }

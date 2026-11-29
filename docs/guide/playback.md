@@ -101,6 +101,8 @@ these relations recursively, including registered players, and stops on cycles. 
 whose player matches a `mediaKinds` declaration, return a `PlayItem` with its URI, title, `mediaKind`
 and any player-specific `data` instead of a bare URI. Gondol does not own the host's media library,
 so the host supplies those asset relationships and metadata.
+Playlist queues currently contain music-service requests; a player-backed media item starts on its
+own rather than joining that queue.
 
 ## Players and playables
 

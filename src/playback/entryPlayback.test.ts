@@ -52,6 +52,7 @@ describe("entry playback", () => {
       if (uri === "gondol:episode:related") return ["gondol:collection:1"];
       if (uri === "gondol:collection:1") return [
         "gondol:episode:related",
+        "gondol:media:1",
         { uri: "gondol:media:1", title: "Video", mediaKind: "video", data: { src: "/video.mp4" } },
       ];
       return [];
@@ -93,6 +94,47 @@ describe("entry playback", () => {
     try {
       expect(await playEntity({ uri: "gondol:episode:direct", title: "Episode" })).toBe(true);
       expect(player.loaded).toMatchObject({ title: "Resolved", data: { src: "/file.mp4" } });
+    } finally {
+      remove();
+    }
+  });
+
+  test("a failed direct player resolution falls back to related items", async () => {
+    class FailingPlayer extends EntryPlayer {
+      canPlay(uri: string) { return uri === "gondol:episode:broken" || super.canPlay(uri); }
+      resolve(uri: string) {
+        if (uri === "gondol:episode:broken") throw new Error("unavailable");
+        return { uri, title: "Related" };
+      }
+    }
+    const player = new FailingPlayer();
+    const removePlayer = playerHost.register(player);
+    const removeRelations = playback.addRelatedUriResolver((uri) => uri === "gondol:episode:broken" ? ["gondol:episode:direct"] : []);
+    try {
+      expect(await playEntity({ uri: "gondol:episode:broken", title: "Broken" })).toBe(true);
+      expect(player.loaded?.uri).toBe("gondol:episode:direct");
+    } finally {
+      removeRelations();
+      removePlayer();
+    }
+  });
+
+  test("a slow earlier resolution cannot replace a newer selection", async () => {
+    let finish!: (item: PlayItem) => void;
+    class SlowPlayer extends EntryPlayer {
+      canPlay(uri: string) { return uri === "gondol:episode:first" || uri === "gondol:episode:second"; }
+      resolve(uri: string): Promise<PlayItem> | PlayItem {
+        return uri.endsWith("first") ? new Promise((resolve) => { finish = resolve; }) : { uri, title: "Second" };
+      }
+    }
+    const player = new SlowPlayer();
+    const remove = playerHost.register(player);
+    try {
+      const first = playEntity({ uri: "gondol:episode:first", title: "First" });
+      await playEntity({ uri: "gondol:episode:second", title: "Second" });
+      finish({ uri: "gondol:episode:first", title: "First" });
+      await first;
+      expect(player.loaded?.uri).toBe("gondol:episode:second");
     } finally {
       remove();
     }

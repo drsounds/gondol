@@ -277,7 +277,8 @@ export class PlaybackCoordinator {
     const visited = new Set<string>();
     const visit = async (item: RelatedPlayable): Promise<T | null> => {
       const uri = typeof item === "string" ? item : item.uri;
-      if (!uri || visited.has(uri)) return null;
+      if (!uri) return null;
+      if (visited.has(uri)) return typeof item === "string" ? null : resolve(item);
       visited.add(uri);
       const found = await resolve(item);
       if (found != null) return found;

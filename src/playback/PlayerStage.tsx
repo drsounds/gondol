@@ -191,6 +191,8 @@ export type EntityTarget =
   | { player: Player; item: PlayItem }
   | { request: NonNullable<Awaited<ReturnType<typeof playback.requestForDirect>>> };
 
+let entityPlayGeneration = 0;
+
 export async function findEntityTarget(item: Pick<PlayItem, "uri" | "title">): Promise<EntityTarget | null> {
   return playback.findRelated(item, async (related: RelatedPlayable) => {
     const uri = typeof related === "string" ? related : related.uri;
@@ -229,6 +231,7 @@ export function useEntityPlayable(uri: string | undefined, enabled = true): bool
 
 /** Plays a previously resolved entity target. */
 export async function playEntityTarget(target: EntityTarget, title = ""): Promise<boolean> {
+  entityPlayGeneration++;
   const contextFor = (playableUri: string, label: string) => {
     const target = resolveEntityUri(playableUri);
     return { label, uri: playableUri, ...(target?.kind === "path" ? { path: target.path } : {}) };
@@ -250,14 +253,21 @@ export async function playEntityTarget(target: EntityTarget, title = ""): Promis
 /** Plays an entity, falling back to players and music requests on related entities. */
 export async function playEntity(item: Pick<PlayItem, "uri" | "title">): Promise<boolean> {
   const { uri, title } = item;
+  const generation = ++entityPlayGeneration;
   const player = playerHost.playerFor(uri, item);
   if (player) {
-    const resolved = player.resolve(uri, item);
-    if (resolved && !(resolved instanceof Promise)) return playEntityTarget({ player, item: resolved }, title);
-    const awaited = await resolved;
-    if (awaited) return playEntityTarget({ player, item: awaited }, title);
+    try {
+      const resolved = player.resolve(uri, item);
+      if (resolved && !(resolved instanceof Promise)) return playEntityTarget({ player, item: resolved }, title);
+      const awaited = await resolved;
+      if (generation !== entityPlayGeneration) return true;
+      if (awaited) return playEntityTarget({ player, item: awaited }, title);
+    } catch {
+      if (generation !== entityPlayGeneration) return true;
+    }
   }
   const target = await findEntityTarget(item);
+  if (generation !== entityPlayGeneration) return true;
   if (!target) return false;
   return playEntityTarget(target, title);
 }
