@@ -1,5 +1,6 @@
 import { Checkbox, Input, Select } from "../../../design-system/bungalow-79d923";
 import { EntityPicker, type EntityOption } from "../../../entities/EntityPicker";
+import { parseEntityUri } from "../../../entities/uri";
 import type { EntityType } from "../../../register";
 import { fieldLabel } from "../models/studio";
 import type { LiteAppTree, LiteEntityType, LiteField, LiteRecord, LiteRelation } from "../models/types";
@@ -128,11 +129,15 @@ function RelationInput({
     ? records.filter((r) => r.type_id === relation.to_type_id && r.id !== exclude).map((r) => ({ type: "lite_record" as EntityType, id: r.id, title: r.title }))
     : undefined;
   const types = (relation.to_type_id ? ["lite_record"] : relation.to_entity_type ? [relation.to_entity_type] : undefined) as EntityType[] | undefined;
+  const asId = (item: string) => {
+    const parsed = parseEntityUri(item);
+    return parsed && parsed.entityType === types?.[0] ? parsed.entityId : item;
+  };
   if (relation.kind === "many") {
-    const list = Array.isArray(value) ? value.map(String) : [];
+    const list = Array.isArray(value) ? value.map((item) => asId(String(item))) : [];
     return <EntityPicker multiple label={relation.label} types={types} options={options} valueKind="id" value={list} onChange={(next) => onChange(next)} />;
   }
   return (
-    <EntityPicker label={relation.label} types={types} options={options} valueKind="id" value={typeof value === "string" ? value : null} onChange={(next) => onChange(next)} />
+    <EntityPicker label={relation.label} types={types} options={options} valueKind="id" value={typeof value === "string" ? asId(value) : null} onChange={(next) => onChange(next)} />
   );
 }

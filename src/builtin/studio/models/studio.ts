@@ -99,9 +99,14 @@ export function relatedRecordUris(
     const value = (data as Record<string, unknown>)[relation.key];
     const ids = Array.isArray(value) ? value : [value];
     for (const id of ids) {
-      if (typeof id !== "string" || !/^[\w-]+$/.test(id)) continue;
       const type = relation.to_type_id ? "lite_record" : relation.to_entity_type;
-      if (type && /^[\w-]+$/.test(type)) uris.push(toEntityUri(type, id));
+      if (typeof id !== "string" || !type || !/^[\w-]+$/.test(type)) continue;
+      const parsed = parseEntityUri(id);
+      if (parsed) {
+        if (parsed.entityType === type && /^[\w-]+$/.test(parsed.entityId)) uris.push(toEntityUri(type, parsed.entityId));
+      } else if (/^[\w-]+$/.test(id)) {
+        uris.push(toEntityUri(type, id));
+      }
     }
   }
   return [...new Set(uris)];

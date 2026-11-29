@@ -3,6 +3,8 @@ import { Alert, Button } from "../../../design-system/bungalow-79d923";
 import { useResolutions } from "../../../apps/contributions";
 import { callAppTool } from "../../../api/client";
 import { ActionMenu } from "../../../entities/ActionMenu";
+import { useEntityRowInteraction } from "../../../entities/useEntityRowInteraction";
+import { playEntity } from "../../../playback/PlayerStage";
 import { EmptyState } from "../../../shell/EmptyState";
 import { showToast } from "../../../shell/clipboard";
 import { useI18n } from "../../../i18n/i18n";
@@ -44,6 +46,11 @@ type LitePageContextValue = {
 
 const LitePageContext = createContext<LitePageContextValue | null>(null);
 
+function RecordTitle({ record, interactive, onOpen, children }: { record: LiteRecord; interactive: boolean; onOpen: () => void; children: ReactNode }) {
+  const interaction = useEntityRowInteraction(interactive ? () => playEntity({ uri: recordUri(record), title: record.title }) : undefined, onOpen);
+  return interactive ? <button type="button" className="link-button" {...interaction}>{children}</button> : <>{children}</>;
+}
+
 function RecordList({ props, scope, data }: A2uiComponentProps) {
   const { t } = useI18n();
   const context = useContext(LitePageContext);
@@ -82,7 +89,11 @@ function RecordList({ props, scope, data }: A2uiComponentProps) {
             {rows.map((record) => (
               <tr key={record.id} className="action-row">
                 {columns.map((field, index) => (
-                  <td key={field.key}>{index === 0 && !cell(record.data[field.key]) ? record.title : cell(record.data[field.key])}</td>
+                  <td key={field.key}>{index === 0 ? (
+                    <RecordTitle record={record} interactive={context.interactive} onOpen={() => context.openEdit(record)}>
+                      {cell(record.data[field.key]) || record.title}
+                    </RecordTitle>
+                  ) : cell(record.data[field.key])}</td>
                 ))}
                 <td className="action-row-cell">
                   <ActionMenu
