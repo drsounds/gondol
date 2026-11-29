@@ -3,8 +3,6 @@ import { Alert, Button } from "../../../design-system/bungalow-79d923";
 import { useResolutions } from "../../../apps/contributions";
 import { callAppTool } from "../../../api/client";
 import { ActionMenu } from "../../../entities/ActionMenu";
-import { useEntityRowInteraction } from "../../../entities/useEntityRowInteraction";
-import { playEntity } from "../../../playback/PlayerStage";
 import { EmptyState } from "../../../shell/EmptyState";
 import { showToast } from "../../../shell/clipboard";
 import { useI18n } from "../../../i18n/i18n";
@@ -46,9 +44,12 @@ type LitePageContextValue = {
 
 const LitePageContext = createContext<LitePageContextValue | null>(null);
 
-function RecordTitle({ record, interactive, onOpen, children }: { record: LiteRecord; interactive: boolean; onOpen: () => void; children: ReactNode }) {
-  const interaction = useEntityRowInteraction(interactive ? () => playEntity({ uri: recordUri(record), title: record.title }) : undefined, onOpen);
-  return interactive ? <button type="button" className="link-button" {...interaction}>{children}</button> : <>{children}</>;
+/**
+ * A record's name in its row. The row (a list row, entities/rowList.ts) selects on a click and plays
+ * the record on a double-click, a tap or Enter, or opens it here when nothing plays.
+ */
+function RecordTitle({ interactive, onOpen, children }: { record: LiteRecord; interactive: boolean; onOpen: () => void; children: ReactNode }) {
+  return interactive ? <button type="button" className="link-button" data-row-main onClick={onOpen}>{children}</button> : <>{children}</>;
 }
 
 function RecordList({ props, scope, data }: A2uiComponentProps) {

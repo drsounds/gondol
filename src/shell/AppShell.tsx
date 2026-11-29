@@ -18,6 +18,8 @@ import { ConceptsHost } from "../services/ConceptsHost";
 import { useRegionKeys } from "../navigation/regions";
 import { isDesktopApp } from "./desktopApp";
 import { isMac } from "../navigation/shortcuts";
+import { showToast } from "./clipboard";
+import { installRowLists } from "../entities/rowList";
 
 const NAV_COLLAPSED_STORAGE_KEY = "cashflow-nav-collapsed";
 
@@ -137,6 +139,13 @@ export function AppShell({
       stopClearing();
     };
   }, [queryClient]);
+  // Rows of every list and table select, play and answer keys like a playlist's (entities/rowList.ts).
+  const openUriRef = useRef(onOpenUri);
+  openUriRef.current = onOpenUri;
+  useEffect(
+    () => installRowLists({ copied: (count) => t("lists.copied", { count }), showToast, openUri: (uri) => openUriRef.current?.(uri) }),
+    [t],
+  );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navSections = useAppNavigation(intlLocale);
   const canCreate = useSiteOffers()({ aspects: ["create"] });

@@ -16,6 +16,7 @@ import { showToast } from "../shell/clipboard";
 import { actionCapability, useSiteOffers, type Capability } from "../sites/capabilities";
 import { useBackDismiss } from "../shell/backDismiss";
 import { playEntity, useEntityPlayable } from "../playback/PlayerStage";
+import { rowOf, setRowMenu } from "./rowList";
 
 /**
  * One menu item. `roles`/`aspects` say which sites offer it (sites/capabilities.ts); untagged items
@@ -175,6 +176,21 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
     : [...playActions, ...otherActions];
   // What the site served here doesn't offer (its roles and aspects) is left out.
   const items = allItems.filter((item) => offers(actionCapability(item)));
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  // The row's list (rowList.ts) copies its URI and runs its delete/edit items from the keyboard.
+  useEffect(() => {
+    if (!row) return;
+    const host = triggerRef.current?.closest<HTMLElement>(".action-row");
+    if (!host) return;
+    if (uri) host.dataset.entityUri = uri;
+    const unregister = setRowMenu(host, () => itemsRef.current);
+    return () => {
+      unregister();
+      if (uri && host.dataset.entityUri === uri) delete host.dataset.entityUri;
+    };
+  }, [row, uri]);
 
   const closerRef = useRef<(() => void) | null>(null);
 
@@ -237,11 +253,13 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
     if (!host) return;
     // Lists that set a tabindex of their own also handle their own keys (a playlist's Enter plays).
     if (host.hasAttribute("tabindex")) return;
+    // Rows of lists and tables take focus the same way, but their keys are the list's (rowList.ts).
+    const inList = !!rowOf(host);
     // Rows whose main button already takes focus (EntityRow) need no second tab stop.
     if (host.querySelector(".library-row__main:not([tabindex='-1'])")) return;
     host.tabIndex = 0;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.target !== host || event.defaultPrevented) return;
+      if (inList || event.target !== host || event.defaultPrevented) return;
       if (event.key === "Enter" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         const main = host.querySelector<HTMLElement>(".library-row__main, a[href], button:not(.action-menu-trigger):not(.action-row__like)");
         if (!main || (main as HTMLButtonElement).disabled) return;

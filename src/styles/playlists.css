@@ -110,13 +110,7 @@
 .playlist-hero__text { min-width: 0; }
 .playlist-head { align-items: center; display: flex; gap: var(--bungalow-space-3); }
 /* A playlist's items: selection (click with Ctrl/⌘ or Shift, the arrow keys), the date added column. */
-.playlist-row:focus { outline: none; }
-.playlist-row:focus-visible,
-.playlist-row--cursor:focus-within { box-shadow: inset 0 0 0 1px var(--bungalow-color-border); }
-.playlist-row--selected,
-.playlist-row--selected:hover { background: color-mix(in srgb, var(--bungalow-color-primary) 16%, transparent); }
-.playlist-row--selected .entity-row__number { color: var(--bungalow-color-primary); }
-.playlist-row .entity-row__number { cursor: pointer; }
+/* Selection itself is drawn for every list in base.css ("Rows of lists and tables"). */
 .playlist-list--busy { opacity: 0.7; }
 .entity-row__aside {
   color: var(--bungalow-color-muted);
