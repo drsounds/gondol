@@ -362,7 +362,7 @@ export function AgentView({
             {(runs.data ?? []).length === 0 ? (
               runs.isLoading ? <SkeletonRows art={false} rows={3} /> : <p className="muted">{t("agents.noRuns")}</p>
             ) : (
-              <ul className="agent-runs">
+              <ul className="agent-runs" data-row-list>
                 {(runs.data ?? []).map((run) => {
                   const canOpen = agentRunCanOpen(run);
                   const label = scheduleTitle(run.schedule_id) ?? t(`agents.run.trigger.${run.trigger}` as MessageKey);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntityPicker } from "../../../../../../entities/EntityPicker";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
@@ -15,7 +15,8 @@ import type { DateRangeSearch } from "../../../../../../navigation/dateRangeSear
 import { readEntityDrop, useEntityDropTarget } from "../../../../../../entities/dragEntity";
 import { canonicalEntityUri, entityTypeLabel, labelFor, useEntityLabels } from "../../../../../../entities/lookup";
 import { entityRefFromText } from "../../../../../../entities/shareUri";
-import { formatShortcut, isEditableElement, isMac } from "../../../../../../navigation/shortcuts";
+import { formatShortcut } from "../../../../../../navigation/shortcuts";
+import { useRowList } from "../../../../../../entities/useRowList";
 import { useI18n } from "../../../../../../i18n/i18n";
 import { useLinkPreview } from "../../../../../../media/linkPreview";
 import { EntityRow } from "../../../../../../entities/EntityRow";
@@ -58,8 +59,6 @@ import { useUndoScope } from "../../../../../../navigation/undo";
 /** Drag payload for reordering within a playlist (alongside the usual entity payload). */
 const PLAYLIST_ITEM_MIME = "application/x-playlist-item";
 
-/** Rows PageUp / PageDown move by. */
-const PAGE = 10;
 
 interface Props {
   onOpenUri: (uri: string) => void;
@@ -502,19 +501,6 @@ function PlaylistSheet({
   );
 }
 
-/** Where keyboard shortcuts and clipboard events belong to a playlist's view. */
-interface PlaylistKeys {
-  key: (event: KeyboardEvent) => void;
-  clipboard: (event: ClipboardEvent) => void;
-  active: () => boolean;
-}
-
-/** Whether the user has selected text on the page (then copying is the browser's). */
-function hasTextSelection() {
-  const selection = typeof window === "undefined" ? null : window.getSelection();
-  return !!selection && !selection.isCollapsed && selection.toString().trim().length > 0;
-}
-
 /** "2026-10-29" as a local date (not midnight UTC). */
 function localDate(on: string): Date {
   const [y, m, d] = on.split("-").map(Number);
@@ -524,16 +510,6 @@ function localDate(on: string): Date {
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : typeof error === "object" && error && "message" in error ? String((error as { message: unknown }).message) : String(error);
 }
-
-interface Selection {
-  ids: string[];
-  /** Where a Shift range starts. */
-  anchor: string | null;
-  /** The row the arrow keys move from. */
-  cursor: string | null;
-}
-
-const NO_SELECTION: Selection = { ids: [], anchor: null, cursor: null };
 
 function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpenUri: (uri: string) => void }) {
   const { t, intlLocale } = useI18n();
@@ -556,18 +532,55 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   const history = usePlaylistHistory(playlistId, { onError: (error) => showToast(errorText(error)) });
   const saveLink = playlistsHost().useSaveLink();
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [pasting, setPasting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLOListElement>(null);
   const playGeneration = useRef(0);
   const editing = itemModal.mode === "edit" ? findByEntityKey(items, itemModal.id) : undefined;
   const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" });
-  const selected = new Set(selection.ids);
+
+  // Selection, the keyboard, the mouse and the clipboard work as in every list (entities/rowList.ts);
+  // a playlist adds playing from a row, cutting, pasting, moving and removing several rows.
+  const rows = useRowList({
+    active: () => !!playlist && itemModal.mode === "closed" && !pasting,
+    activate: (key) => {
+      const item = itemByKey(key);
+      if (item) activateItem(item);
+    },
+    open: (key) => {
+      const item = itemByKey(key);
+      if (item) openItem(item);
+    },
+    remove: (keys) => remove(itemsByKeys(keys)),
+    move: (_keys, direction) => moveSelected(direction),
+    edit: (key) => {
+      const item = itemByKey(key);
+      if (item && !readOnly) itemModal.openEdit(entityKey(item));
+    },
+    copy: (keys, cut, event) => copyItems(itemsByKeys(keys), cut, event),
+    paste: (text) => {
+      if (!readOnly) void paste(text);
+    },
+  });
+  const selection = rows.selection;
+  const selected = new Set(selection.keys);
 
   // Pastes and other async work finish after a render or two; they read the list as it is then.
-  const latest = useRef({ items, fullItems, allItems, selection });
-  latest.current = { items, fullItems, allItems, selection };
+  const latest = useRef({ items, fullItems, allItems });
+  latest.current = { items, fullItems, allItems };
+
+  function itemByKey(key: string): PlaylistItem | undefined {
+    return latest.current.items.find((i) => i.id === key);
+  }
+
+  function itemsByKeys(keys: string[]): PlaylistItem[] {
+    const wanted = new Set(keys);
+    return latest.current.items.filter((i) => wanted.has(i.id));
+  }
+
+  /** The selection now (it may have changed since this render). */
+  function currentSelection() {
+    return rows.list?.getSelection() ?? selection;
+  }
 
   /**
    * Makes `nextShown` the order of the items shown here, as one undoable step. Items the site
@@ -604,21 +617,19 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   }
 
   function select(ids: string[], anchor: string | null = ids[0] ?? null, cursor: string | null = ids[ids.length - 1] ?? null) {
-    setSelection({ ids, anchor, cursor });
+    // Inserted rows render a moment later; the list marks them once they're there.
+    rows.list?.set({ keys: ids, anchor, cursor });
   }
 
   function focusRow(id: string) {
-    requestAnimationFrame(() => {
-      const row = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
-      row?.focus();
-    });
+    requestAnimationFrame(() => rows.list?.focus(id));
   }
 
   /** The selected items in list order (or the row under the cursor when nothing is selected). */
   function chosenItems(): PlaylistItem[] {
-    const { items: now, selection: sel } = latest.current;
-    const ids = new Set(sel.ids.length > 0 ? sel.ids : sel.cursor ? [sel.cursor] : []);
-    return now.filter((i) => ids.has(i.id));
+    const sel = currentSelection();
+    const ids = new Set(sel.keys.length > 0 ? sel.keys : sel.cursor ? [sel.cursor] : []);
+    return latest.current.items.filter((i) => ids.has(i.id));
   }
 
   /** The items a row's menu acts on: the selection when the row is in it, else the row alone. */
@@ -628,27 +639,10 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
 
   /** Where a paste goes: after the last selected row, else after the cursor, else at the end. */
   function insertionIndex(): number {
-    const { items: now, selection: sel } = latest.current;
-    const indexes = (sel.ids.length > 0 ? sel.ids : sel.cursor ? [sel.cursor] : []).map((id) => now.findIndex((i) => i.id === id)).filter((i) => i >= 0);
+    const { items: now } = latest.current;
+    const sel = currentSelection();
+    const indexes = (sel.keys.length > 0 ? sel.keys : sel.cursor ? [sel.cursor] : []).map((id) => now.findIndex((i) => i.id === id)).filter((i) => i >= 0);
     return indexes.length > 0 ? Math.max(...indexes) + 1 : now.length;
-  }
-
-  function goTo(index: number, extend: boolean) {
-    const item = items[index];
-    if (!item) return;
-    if (extend && selection.anchor) {
-      const from = items.findIndex((i) => i.id === selection.anchor);
-      const [lo, hi] = from < 0 ? [index, index] : [Math.min(from, index), Math.max(from, index)];
-      setSelection({ ids: items.slice(lo, hi + 1).map((i) => i.id), anchor: selection.anchor, cursor: item.id });
-    } else {
-      select([item.id]);
-    }
-    focusRow(item.id);
-  }
-
-  function moveCursor(direction: 1 | -1, extend: boolean) {
-    const at = items.findIndex((i) => i.id === selection.cursor);
-    goTo(at < 0 ? (direction > 0 ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, at + direction)), extend);
   }
 
   function remove(chosen: PlaylistItem[]) {
@@ -670,10 +664,12 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   function moveSelected(direction: 1 | -1) {
     const chosen = new Set(chosenItems().map((i) => i.id));
     if (readOnly || chosen.size === 0) return;
-    const next = moveBlock(items, chosen, direction);
-    if (next.every((item, i) => item.id === items[i].id)) return;
+    const now = latest.current.items;
+    const next = moveBlock(now, chosen, direction);
+    if (next.every((item, i) => item.id === now[i].id)) return;
     commit(next, t("playlists.historyMove"));
-    if (selection.cursor) focusRow(selection.cursor);
+    const cursor = currentSelection().cursor;
+    if (cursor) focusRow(cursor);
   }
 
   function move(from: number, to: number) {
@@ -759,7 +755,6 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   /** "Paste" in a row's menu: the system clipboard, where the browser lets the page read it. */
   async function pasteFromMenu(after: PlaylistItem) {
     select([after.id]);
-    latest.current = { ...latest.current, selection: { ids: [after.id], anchor: after.id, cursor: after.id } };
     try {
       const text = await navigator.clipboard.readText();
       await paste(text);
@@ -775,6 +770,18 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
 
   function openItem(item: PlaylistItem) {
     openItemUri(item.uri, onOpenUri);
+  }
+
+  /**
+   * A double-click, a tap or Enter anywhere on a row: play from it (like Spotify), or open it when
+   * nothing in it plays. Links that no player takes open at once (a new tab needs the click).
+   */
+  function activateItem(item: PlaylistItem) {
+    if (isWebLink(item.uri) && !playback.canPlay(item.uri)) {
+      openItem(item);
+      return;
+    }
+    void playOrOpen(item);
   }
 
   // Mod+Z / Mod+Shift+Z go through the shell's undo (navigation/undo.ts): this playlist's history
@@ -844,103 +851,6 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
 
   const playingUri = usePlaybackSelector((s) => (s.context?.uri && playlist && s.context.uri === toEntityUri("playlist", playlist.id) ? (s.queue[s.index]?.request.uri ?? null) : null));
 
-  // Keyboard shortcuts and the clipboard, while focus is on the playlist (or nowhere in particular).
-  const keys = useRef<PlaylistKeys | null>(null);
-  keys.current = {
-    active: () => !!playlist && itemModal.mode === "closed" && !pasting,
-    key: (event) => {
-      const mod = isMac() ? event.metaKey : event.ctrlKey;
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      const handled = () => event.preventDefault();
-      if (mod && !event.altKey && !event.shiftKey && key === "a") {
-        if (items.length === 0) return;
-        handled();
-        select(
-          items.map((i) => i.id),
-          items[0].id,
-          selection.cursor ?? items[0].id,
-        );
-      } else if (key === "ArrowUp" || key === "ArrowDown") {
-        const direction = key === "ArrowUp" ? -1 : 1;
-        if (event.altKey || (mod && event.shiftKey)) {
-          if (readOnly) return;
-          handled();
-          moveSelected(direction);
-        } else if (!mod) {
-          handled();
-          moveCursor(direction, event.shiftKey);
-        }
-      } else if ((key === "Home" || key === "End") && !mod && !event.altKey && items.length > 0) {
-        handled();
-        goTo(key === "Home" ? 0 : items.length - 1, event.shiftKey);
-      } else if ((key === "PageUp" || key === "PageDown") && !mod && !event.altKey && items.length > 0) {
-        handled();
-        const at = Math.max(0, items.findIndex((i) => i.id === selection.cursor));
-        goTo(Math.max(0, Math.min(items.length - 1, at + (key === "PageUp" ? -PAGE : PAGE))), event.shiftKey);
-      } else if (key === "F2" && !mod && !event.altKey && !readOnly) {
-        const item = items.find((i) => i.id === selection.cursor);
-        if (!item) return;
-        handled();
-        itemModal.openEdit(entityKey(item));
-      } else if (key === "Escape" && selection.ids.length > 0) {
-        handled();
-        select([], null, selection.cursor);
-      } else if ((key === "Delete" || key === "Backspace") && !event.altKey && !event.shiftKey) {
-        if (readOnly) return;
-        const chosen = chosenItems();
-        if (chosen.length === 0) return;
-        handled();
-        remove(chosen);
-      } else if (key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
-        const item = items.find((i) => i.id === selection.cursor);
-        if (!item) return;
-        handled();
-        // Enter plays (like Spotify) where something can; Mod+Enter, or nothing to play, opens.
-        if (mod || event.altKey) openItem(item);
-        else void playFrom(item);
-      }
-    },
-    clipboard: (event) => {
-      if (event.type === "paste") {
-        if (readOnly) return;
-        const text = event.clipboardData?.getData("text/plain") || event.clipboardData?.getData("text/uri-list") || "";
-        if (!text.trim()) return;
-        event.preventDefault();
-        void paste(text);
-        return;
-      }
-      if (hasTextSelection()) return;
-      const chosen = chosenItems();
-      if (chosen.length === 0) return;
-      copyItems(chosen, event.type === "cut", event);
-    },
-  };
-
-  useEffect(() => {
-    /** Events aimed at the playlist's view, or at the page itself (nothing focused). */
-    const ours = (target: EventTarget | null) => {
-      if (!keys.current?.active() || isEditableElement(target)) return false;
-      const root = rootRef.current;
-      return !!root && (target === document.body || (target instanceof Node && root.contains(target)));
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (!event.defaultPrevented && ours(event.target)) keys.current?.key(event);
-    };
-    const onClipboard = (event: ClipboardEvent) => {
-      if (ours(event.target)) keys.current?.clipboard(event);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("copy", onClipboard);
-    document.addEventListener("cut", onClipboard);
-    document.addEventListener("paste", onClipboard);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("copy", onClipboard);
-      document.removeEventListener("cut", onClipboard);
-      document.removeEventListener("paste", onClipboard);
-    };
-  }, []);
-
   /** Index to insert at when dropping over row `index`: before it on its top half, else after. */
   function indexFromEvent(event: DragEvent<HTMLElement>, index: number) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -979,24 +889,6 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
     event.stopPropagation();
     if (data?.uri === toEntityUri("playlist", playlistId)) return;
     void insertUris([{ uri: data?.uri ?? link! }], at, t("playlists.historyAdd"));
-  }
-
-  /** Clicks with Ctrl/⌘ toggle a row, with Shift select a range, and on the number select only. */
-  function onRowClick(event: MouseEvent<HTMLLIElement>, item: PlaylistItem, index: number) {
-    const target = event.target as HTMLElement;
-    const toggle = event.metaKey || event.ctrlKey;
-    if (event.shiftKey || toggle || target.closest(".entity-row__number")) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.shiftKey) goTo(index, true);
-      else if (toggle) {
-        const ids = selected.has(item.id) ? selection.ids.filter((id) => id !== item.id) : [...selection.ids, item.id];
-        setSelection({ ids, anchor: item.id, cursor: item.id });
-      } else select([item.id]);
-      focusRow(item.id);
-      return;
-    }
-    if (!target.closest(".action-menu-trigger, .action-row__like")) select([item.id]);
   }
 
   if (!playlist) {
@@ -1064,7 +956,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
             </div>
           ) : null}
           <ol
-            ref={listRef}
+            ref={rows.ref}
             className={pasting ? "playlist-list playlist-list--busy" : "playlist-list"}
             aria-label={t("playlists.itemsLabel", { name: playlist.name })}
             aria-busy={pasting || undefined}
@@ -1128,8 +1020,6 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                 draggable: !readOnly,
                 dropBefore: dropIndex === index,
                 dropAfter: dropIndex === items.length && index === items.length - 1,
-                selected: selected.has(item.id),
-                cursor: selection.cursor === item.id,
                 // Roving focus: Tab lands on the cursor row (the first one before any), arrows move.
                 tabbable: selection.cursor ? selection.cursor === item.id : index === 0,
                 playing: playingUri === uri,
@@ -1142,13 +1032,9 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                     ? t("playlists.addedCustomHint", { date: dateFormat.format(new Date(item.added_at)) })
                     : t("playlists.addedHint", { date: added }),
                 },
-                onOpen: musik ? () => void playOrOpen(item) : () => openItem(item),
+                onOpen: () => openItem(item),
                 onDragOver: (e: DragEvent<HTMLLIElement>) => onDragOverRow(e, index),
                 onDrop: (e: DragEvent<HTMLLIElement>) => onDropAt(e, indexFromEvent(e, index)),
-                onClickCapture: (e: MouseEvent<HTMLLIElement>) => onRowClick(e, item, index),
-                onFocus: () => {
-                  if (selection.cursor !== item.id) setSelection((s) => ({ ...s, cursor: item.id, anchor: s.ids.length > 0 ? s.anchor : item.id }));
-                },
                 actions,
               };
               return musik ? (
@@ -1221,8 +1107,6 @@ interface ItemRowProps {
   draggable: boolean;
   dropBefore: boolean;
   dropAfter: boolean;
-  selected: boolean;
-  cursor: boolean;
   /** The row Tab lands on in the list (roving tabindex). */
   tabbable: boolean;
   /** What the player plays now, from this playlist. */
@@ -1233,35 +1117,29 @@ interface ItemRowProps {
   onPlay: () => Promise<boolean>;
   onDragOver: (e: DragEvent<HTMLLIElement>) => void;
   onDrop: (e: DragEvent<HTMLLIElement>) => void;
-  onClickCapture: (e: MouseEvent<HTMLLIElement>) => void;
-  onFocus: () => void;
   actions: MenuAction[];
 }
 
 /** What every item row shares: its classes, focus and selection state, and the date added. */
-function rowProps({ item, dropBefore, dropAfter, selected, cursor, tabbable, playing, added, onDragOver, onDrop, onClickCapture, onFocus }: ItemRowProps) {
+function rowProps({ item, dropBefore, dropAfter, tabbable, playing, added, onDragOver, onDrop }: ItemRowProps) {
   const className = [
     "playlist-row",
     dropBefore ? "playlist-row--drop-before" : "",
     dropAfter ? "playlist-row--drop-after" : "",
-    selected ? "playlist-row--selected" : "",
-    cursor ? "playlist-row--cursor" : "",
     playing ? "playlist-row--playing" : "",
   ]
     .filter(Boolean)
     .join(" ");
   return {
     className,
+    // Selection (data-selected, data-row-cursor) is drawn by the list (entities/rowList.ts).
+    "data-row-key": item.id,
     "data-item-id": item.id,
-    "data-selected": selected ? "true" : undefined,
-    "aria-selected": selected,
     "aria-current": playing ? ("true" as const) : undefined,
     tabIndex: tabbable ? 0 : -1,
     mainTabIndex: -1,
     onDragOver,
     onDrop,
-    onClickCapture,
-    onFocus,
     aside: (
       <time dateTime={added.on} className={added.custom ? "playlist-row__added playlist-row__added--custom" : "playlist-row__added"} title={added.hint}>
         {added.label}
@@ -1341,7 +1219,6 @@ function LinkItemRow(props: ItemRowProps) {
       }
       onOpen={onOpen}
       onPlay={playback.canPlay(item.uri) ? onPlay : undefined}
-      playOnDoubleClick={false}
       actions={actions}
     />
   );

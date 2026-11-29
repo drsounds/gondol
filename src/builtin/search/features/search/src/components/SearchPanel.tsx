@@ -169,7 +169,7 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
                   {t("search.clearRecent")}
                 </button>
               </div>
-              <ul className="search-list">
+              <ul className="search-list" data-row-list>
                 {shownRecent.map((r) => (
                   <ResultRow
                     key={`${r.entity_type}:${r.entity_id}`}
@@ -230,7 +230,7 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
             </div>
           ) : typeFilter ? (
             <section className="search-section">
-              <ul className="search-list">
+              <ul className="search-list" data-row-list>
                 {filtered.map((r) => (
                   <ResultRow key={`${r.entity_type}:${r.entity_id}`} result={r} onOpen={() => open(r)} />
                 ))}
@@ -270,7 +270,7 @@ function AllResults({
         {rest.length > 0 ? (
           <section className="search-section">
             <h2 className="search-section__title">{t("search.bestMatches")}</h2>
-            <ul className="search-list">
+            <ul className="search-list" data-row-list>
               {rest.slice(0, 4).map((r) => (
                 <ResultRow key={`${r.entity_type}:${r.entity_id}`} result={r} onOpen={() => onOpen(r)} />
               ))}
