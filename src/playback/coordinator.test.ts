@@ -112,6 +112,20 @@ describe("playback coordinator", () => {
     expect(coordinator.getSnapshot().error).toBe("unplayable");
   });
 
+  test("requestFor follows related entities recursively and stops at cycles", async () => {
+    const { coordinator } = setup();
+    const relations: Record<string, string[]> = {
+      "spacify:album:first": ["spacify:album:second"],
+      "spacify:album:second": ["spacify:album:first", "musik:isrc:SE1"],
+    };
+    coordinator.addRelatedUriResolver((uri) => relations[uri] ?? []);
+    expect(await coordinator.requestFor("spacify:album:first")).toEqual({
+      uri: "musik:isrc:SE1",
+      isrc: "SE1",
+      title: "",
+    });
+  });
+
   test("repeat one and previous", async () => {
     const { coordinator, tube } = setup();
     await coordinator.playQueue([

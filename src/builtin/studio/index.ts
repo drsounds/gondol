@@ -1,5 +1,8 @@
 import { defineApp, lazyWidget } from "../../apps/defineApp";
+import { answer } from "../../apps/contributions";
+import { playbackHostHook } from "../../playback/host";
 import manifest from "./manifest.json";
+import { relatedLiteRecordUris } from "./models/studio";
 
 export { studioAgentsHook, type StudioAgent, type StudioAgentBridge } from "./hooks";
 export { STUDIO_CATALOG } from "./components/LitePageView";
@@ -24,6 +27,7 @@ export const studioApp = defineApp({
     // Registers the user's apps as bundles of their own, so their pages route and show in the menu.
     overlayWidgets: [lazyWidget(() => import("./widgets/LiteAppsRegistrar").then((m) => m.LiteAppsRegistrar))],
   },
+  resolutions: [answer(playbackHostHook, { relatedUris: relatedLiteRecordUris })],
 });
 
 export default studioApp;

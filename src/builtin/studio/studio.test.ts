@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import manifest from "./manifest.json";
 import { parseManifest } from "../../apps/manifest";
 import { buildA2uiState, parseA2ui } from "../../genui/a2ui";
-import { coerceRecordValues, keyFromName, liteCreateTargets, missingFields, pageCreateTypes, pageDataModel } from "./models/studio";
+import { coerceRecordValues, keyFromName, liteCreateTargets, missingFields, pageCreateTypes, pageDataModel, relatedRecordUris } from "./models/studio";
 import { buildAgentPrompt, userActionPrompt } from "./models/prompts";
 import { sampleDocument } from "./models/samples";
 import type { LiteAppTree, LiteEntityType, LitePage, LiteRecord } from "./models/types";
@@ -63,6 +63,19 @@ describe("studio", () => {
     const values = coerceRecordValues(plant, { name: "Fern", water_every: "3.7", indoor: "on", tags: "a, b" });
     expect(values).toEqual({ name: "Fern", water_every: 3, indoor: true, tags: ["a", "b"] });
     expect(missingFields(plant, { water_every: 3 }).map((f) => f.key)).toEqual(["name"]);
+  });
+
+  test("record relations resolve to entity URIs without duplicates", () => {
+    expect(
+      relatedRecordUris(
+        { pots: ["p1", "p2"], owner: "u1", ignored: 5 },
+        [
+          { key: "pots", to_type_id: "pot-type", to_entity_type: null },
+          { key: "owner", to_type_id: null, to_entity_type: "person" },
+          { key: "ignored", to_type_id: null, to_entity_type: "person" },
+        ],
+      ),
+    ).toEqual(["gondol:lite_record:p1", "gondol:lite_record:p2", "gondol:person:u1"]);
   });
 
   test("a page offers New for the types it shows, unless a RecordList already does", () => {

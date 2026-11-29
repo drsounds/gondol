@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useResolutions } from "../apps/contributions";
+import { resolveEntityUri } from "../entities/uri";
+import { playback } from "./coordinator";
 import { IDLE_PLAYER_STATE, isPlayingState, type LoadOptions, type Player, type PlayerState, type PlayItem } from "./player";
 import { playablesHook, playersHook } from "./playables";
 import { playerHost, type PlayerHostSnapshot } from "./playerHost";
@@ -183,4 +185,24 @@ export function PlayerSlot({ item, autoPlay = false, startMs, fallback, classNam
 /** Plays `uri` (or an item) on whichever player plays it. */
 export function playItem(target: string | PlayItem, options?: LoadOptions): Promise<boolean> {
   return playerHost.play(target, options);
+}
+
+/** Plays an entity, falling back to music-service request resolvers for related entities. */
+export async function playEntity(item: Pick<PlayItem, "uri" | "title">): Promise<boolean> {
+  const { uri, title } = item;
+  const contextFor = (playableUri: string, label: string) => {
+    const target = resolveEntityUri(playableUri);
+    return { label, uri: playableUri, ...(target?.kind === "path" ? { path: target.path } : {}) };
+  };
+  const player = playerHost.playerFor(uri, item);
+  if (player) {
+    return playerHost.play(
+      { ...item, data: { context: contextFor(uri, title || uri) } },
+      { player: player.id },
+    );
+  }
+  const request = await playback.requestFor(uri, title);
+  if (!request) return false;
+  await playback.playQueue([request], 0, contextFor(request.uri, request.title || title || request.uri));
+  return true;
 }
