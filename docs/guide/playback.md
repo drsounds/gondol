@@ -96,6 +96,14 @@ active service, one snapshot (`usePlayback()`, `usePlaybackSelector()`).
 `playQueue(requests, index, context)`, `enqueue(requests, next)`, `playAt`, `toggle`, `next`,
 `previous`, `seek`, `seekBy`, `setVolume`, `toggleMute`, `toggleShuffle` and `cycleRepeat` drive it.
 
+Hosts can also answer `playbackHostHook.relatedUris(uri)` with related entity URIs. Playback follows
+these relations recursively, including registered players, and stops on cycles. For a media asset
+whose player matches a `mediaKinds` declaration, return a `PlayItem` with its URI, title, `mediaKind`
+and any player-specific `data` instead of a bare URI. Gondol does not own the host's media library,
+so the host supplies those asset relationships and metadata.
+Playlist queues currently contain music-service requests; a player-backed media item starts on its
+own rather than joining that queue.
+
 ## Players and playables
 
 Music is one **player** among others. Any app can bring players, for its own entities and for any

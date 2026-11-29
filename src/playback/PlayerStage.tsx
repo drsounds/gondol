@@ -1,8 +1,8 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useResolutions } from "../apps/contributions";
 import { resolveEntityUri } from "../entities/uri";
-import { playback } from "./coordinator";
+import { playback, type RelatedPlayable } from "./coordinator";
 import { IDLE_PLAYER_STATE, isPlayingState, type LoadOptions, type Player, type PlayerState, type PlayItem } from "./player";
 import { playablesHook, playersHook } from "./playables";
 import { playerHost, type PlayerHostSnapshot } from "./playerHost";
@@ -187,22 +187,87 @@ export function playItem(target: string | PlayItem, options?: LoadOptions): Prom
   return playerHost.play(target, options);
 }
 
-/** Plays an entity, falling back to music-service request resolvers for related entities. */
-export async function playEntity(item: Pick<PlayItem, "uri" | "title">): Promise<boolean> {
-  const { uri, title } = item;
+export type EntityTarget =
+  | { player: Player; item: PlayItem }
+  | { request: NonNullable<Awaited<ReturnType<typeof playback.requestForDirect>>> };
+
+let entityPlayGeneration = 0;
+
+export async function findEntityTarget(item: Pick<PlayItem, "uri" | "title">): Promise<EntityTarget | null> {
+  return playback.findRelated(item, async (related: RelatedPlayable) => {
+    const uri = typeof related === "string" ? related : related.uri;
+    const hint: Partial<PlayItem> = typeof related === "string" ? {} : related;
+    const player = playerHost.playerFor(uri, hint);
+    if (player) {
+      try {
+        const resolved = await player.resolve(uri, hint);
+        if (resolved) return { player, item: resolved };
+      } catch {
+        // A related item or another resolver may still be playable.
+      }
+    }
+    const request = await playback.requestForDirect(uri, hint.title);
+    return request ? { request } : null;
+  });
+}
+
+/** Whether an entity has a player or can be resolved to a music request. */
+export function useEntityPlayable(uri: string | undefined, enabled = true): boolean {
+  const snapshot = usePlayerHost();
+  const resolverVersion = useSyncExternalStore(playback.subscribeResolvers, playback.getResolverVersion, playback.getResolverVersion);
+  const direct = !!(enabled && uri && playerHost.canPlay(uri));
+  const [resolved, setResolved] = useState<{ uri: string; version: number; playable: boolean } | null>(null);
+  useEffect(() => {
+    if (!enabled || !uri || direct) return;
+    let cancelled = false;
+    void findEntityTarget({ uri, title: "" }).then(
+      (target) => { if (!cancelled) setResolved({ uri, version: resolverVersion, playable: !!target }); },
+      () => { if (!cancelled) setResolved({ uri, version: resolverVersion, playable: false }); },
+    );
+    return () => { cancelled = true; };
+  }, [uri, enabled, direct, snapshot.version, resolverVersion]);
+  return direct || !!(enabled && uri && resolved?.uri === uri && resolved.version === resolverVersion && resolved.playable);
+}
+
+/** Plays a previously resolved entity target. */
+export async function playEntityTarget(target: EntityTarget, title = ""): Promise<boolean> {
+  entityPlayGeneration++;
   const contextFor = (playableUri: string, label: string) => {
     const target = resolveEntityUri(playableUri);
     return { label, uri: playableUri, ...(target?.kind === "path" ? { path: target.path } : {}) };
   };
-  const player = playerHost.playerFor(uri, item);
-  if (player) {
+  if ("player" in target) {
+    const { player, item: resolved } = target;
+    const context = contextFor(resolved.uri, resolved.title || title || resolved.uri);
+    const data = resolved.data;
     return playerHost.play(
-      { ...item, data: { context: contextFor(uri, title || uri) } },
+      { ...resolved, data: data == null ? { context } : typeof data === "object" && !Array.isArray(data) ? { ...data, context } : data },
       { player: player.id },
     );
   }
-  const request = await playback.requestFor(uri, title);
-  if (!request) return false;
+  const { request } = target;
   await playback.playQueue([request], 0, contextFor(request.uri, request.title || title || request.uri));
   return true;
+}
+
+/** Plays an entity, falling back to players and music requests on related entities. */
+export async function playEntity(item: Pick<PlayItem, "uri" | "title">): Promise<boolean> {
+  const { uri, title } = item;
+  const generation = ++entityPlayGeneration;
+  const player = playerHost.playerFor(uri, item);
+  if (player) {
+    try {
+      const resolved = player.resolve(uri, item);
+      if (resolved && !(resolved instanceof Promise)) return playEntityTarget({ player, item: resolved }, title);
+      const awaited = await resolved;
+      if (generation !== entityPlayGeneration) return true;
+      if (awaited) return playEntityTarget({ player, item: awaited }, title);
+    } catch {
+      if (generation !== entityPlayGeneration) return true;
+    }
+  }
+  const target = await findEntityTarget(item);
+  if (generation !== entityPlayGeneration) return true;
+  if (!target) return false;
+  return playEntityTarget(target, title);
 }

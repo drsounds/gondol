@@ -49,6 +49,7 @@ import { EntityHeader, EntityHeaderType, EntityPlayButton, EntityToolbar } from 
 import { SkeletonHeader, SkeletonRows } from "../../../../../../shell/Skeleton";
 import { useSiteShows } from "../../../../../../sites/sites";
 import { playback } from "../../../../../../playback/coordinator";
+import { findEntityTarget, playEntityTarget } from "../../../../../../playback/PlayerStage";
 import { usePlaybackSelector } from "../../../../../../playback/usePlayback";
 import { musikLabel, parseMusikUri } from "../../../../../../playback/musikUri";
 import type { PlayRequest } from "../../../../../../playback/types";
@@ -559,6 +560,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   const [pasting, setPasting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const playGeneration = useRef(0);
   const editing = itemModal.mode === "edit" ? findByEntityKey(items, itemModal.id) : undefined;
   const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" });
   const selected = new Set(selection.ids);
@@ -802,17 +804,28 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
 
   /** Plays the playlist from `item` (or the start), queueing everything playable after it. */
   async function playFrom(item?: PlaylistItem) {
+    const generation = ++playGeneration.current;
     const from = item ? items.findIndex((i) => i.id === item.id) : 0;
-    const head = await requestsFor(items.slice(Math.max(0, from), Math.max(0, from) + 1));
-    if (item && head.length === 0) return false;
-    const rest = await requestsFor(items.slice(Math.max(0, from) + 1));
-    const all = [...head, ...rest];
-    if (all.length === 0) {
-      showToast(t("playlists.nothingToPlay"));
-      return false;
+    for (let index = Math.max(0, from); index < items.length; index++) {
+      const current = items[index];
+      const title = current.title ?? labelFor(labels, current.uri) ?? current.uri;
+      const target = await findEntityTarget({ uri: current.uri, title });
+      if (generation !== playGeneration.current) return true;
+      const request = target && ("request" in target
+        ? target.request
+        : target.player.id === "music" ? await playback.requestForDirect(target.item.uri, target.item.title) : null);
+      if (generation !== playGeneration.current) return true;
+      if (request) {
+        const rest = await requestsFor(items.slice(index + 1));
+        if (generation !== playGeneration.current) return true;
+        await playback.playQueue([request, ...rest], 0, playContext);
+        return true;
+      }
+      if (target) return playEntityTarget(target, title);
+      if (item) return false;
     }
-    await playback.playQueue(all, 0, playContext);
-    return true;
+    showToast(t("playlists.nothingToPlay"));
+    return false;
   }
 
   async function playOrOpen(item: PlaylistItem) {
@@ -1020,9 +1033,9 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               />
             }
             actions={
-              readOnly
-                ? []
-                : [
+              [
+                { key: "play", label: t("playback.play"), disabled: items.length === 0, onSelect: () => void playFrom() },
+                ...(readOnly ? [] : [
                     { key: "edit", label: t("actions.edit"), onSelect: () => go(`/playlists/${entityKey(playlist)}/edit`) },
                     { key: "add-item", label: t("playlists.addItem"), onSelect: itemModal.openNew },
                     {
@@ -1037,7 +1050,8 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                       disabled: !history.canRedo,
                       onSelect: () => void travel("redo"),
                     },
-                  ]
+                  ]),
+              ]
             }
           />
           {playlist.description?.trim() ? <EntityDescription>{playlist.description.trim()}</EntityDescription> : null}
@@ -1068,7 +1082,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               const many = acting.length > 1;
               const musik = isMusikItem(uri);
               const actions: MenuAction[] = [
-                { key: "play", label: t("playback.play"), onSelect: () => void playOrOpen(item) },
+                { key: "play", label: t("playback.play"), onSelect: () => void playFrom(item).then((played) => { if (!played) showToast(t("playlists.nothingToPlay")); }) },
                 { key: "play-next", label: t("playlists.playNext"), onSelect: () => void queueItems(acting, true) },
                 { key: "queue", label: t("playlists.addToQueue"), onSelect: () => void queueItems(acting, false) },
                 ...(openable && !musik ? [{ key: "open", label: link ? t("playlists.openLink") : t("actions.open"), onSelect: () => openItem(item) }] : []),
@@ -1292,7 +1306,7 @@ function EntityItemRow(props: ItemRowProps & { name: string; openable: boolean }
 
 /** A web link in a playlist: its own title, else the page's Open Graph title, else the URL. */
 function LinkItemRow(props: ItemRowProps) {
-  const { item, index, draggable, onOpen, actions, added } = props;
+  const { item, index, draggable, onOpen, onPlay, actions, added } = props;
   const { t } = useI18n();
   const preview = useLinkPreview(item.uri).data;
   const host = hostOf(item.uri);
@@ -1326,6 +1340,8 @@ function LinkItemRow(props: ItemRowProps) {
         )
       }
       onOpen={onOpen}
+      onPlay={playback.canPlay(item.uri) ? onPlay : undefined}
+      playOnDoubleClick={false}
       actions={actions}
     />
   );
@@ -1333,7 +1349,7 @@ function LinkItemRow(props: ItemRowProps) {
 
 /** A musik: item (a recording by ISRC or by title and artist, …): plays through the music services. */
 function MusikItemRow(props: ItemRowProps) {
-  const { item, index, draggable, onOpen, actions, added } = props;
+  const { item, index, draggable, onOpen, onPlay, actions, added } = props;
   const { t } = useI18n();
   const parsed = parseMusikUri(item.uri);
   const name = item.title ?? musikLabel(item.uri) ?? item.uri;
@@ -1357,6 +1373,7 @@ function MusikItemRow(props: ItemRowProps) {
         </span>
       }
       onOpen={onOpen}
+      onPlay={onPlay}
       actions={actions}
     />
   );
