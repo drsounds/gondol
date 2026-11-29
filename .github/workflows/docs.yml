@@ -3,10 +3,10 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "hermes-docs/**", ".github/workflows/docs.yml"]
   pull_request:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "hermes-docs/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,13 @@ jobs:
 
       # VitePress isn't a dependency of the package, so the framework's install stays lean.
       - run: npx --yes vitepress@1.6.4 build docs
+
+      # The hm:// protocol's Docusaurus site (hermes-docs/), published under the same base at /gondol/hermes/.
+      - run: npm ci --no-audit --no-fund
+        working-directory: hermes-docs
+      - run: npm run build
+        working-directory: hermes-docs
+      - run: cp -r hermes-docs/build docs/.vitepress/dist/hermes
 
       - uses: actions/upload-pages-artifact@v3
         with:

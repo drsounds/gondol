@@ -84,3 +84,8 @@ A SUB response streams until its body is cancelled or the request's signal abort
   the page's patched `fetch` is what answers there. hm:// links from other apps open the app
   (an intent filter for the `hm` scheme) and go to `openHermesLink()`.
 - Everywhere, a click on `<a href="hm://…">` opens the page the URI stands for.
+
+## Full documentation
+
+The protocol has a documentation site of its own, built with Docusaurus from `hermes-docs/`:
+[drsounds.github.io/gondol/hermes](https://drsounds.github.io/gondol/hermes/).
