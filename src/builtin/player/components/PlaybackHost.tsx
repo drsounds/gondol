@@ -27,7 +27,10 @@ export function PlaybackHost({ children }: { children: ReactNode }) {
 
   const hosts = useResolutions(playbackHostHook);
   useEffect(() => {
-    const removers = hosts.map(({ value }) => (value.toPlayRequest ? playback.addRequestResolver((uri) => value.toPlayRequest!(uri)) : () => {}));
+    const removers = hosts.flatMap(({ value }) => [
+      ...(value.toPlayRequest ? [playback.addRequestResolver((uri) => value.toPlayRequest!(uri))] : []),
+      ...(value.relatedUris ? [playback.addRelatedUriResolver((uri) => value.relatedUris!(uri))] : []),
+    ]);
     return () => removers.forEach((remove) => remove());
   }, [hosts]);
 

@@ -804,18 +804,19 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   async function playFrom(item?: PlaylistItem) {
     const from = item ? items.findIndex((i) => i.id === item.id) : 0;
     const head = await requestsFor(items.slice(Math.max(0, from), Math.max(0, from) + 1));
-    if (item && head.length === 0) {
-      // Nothing plays it: open it instead (Enter on a row does what it can).
-      openItem(item);
-      return;
-    }
+    if (item && head.length === 0) return false;
     const rest = await requestsFor(items.slice(Math.max(0, from) + 1));
     const all = [...head, ...rest];
     if (all.length === 0) {
       showToast(t("playlists.nothingToPlay"));
-      return;
+      return false;
     }
     await playback.playQueue(all, 0, playContext);
+    return true;
+  }
+
+  async function playOrOpen(item: PlaylistItem) {
+    if (!(await playFrom(item))) openItem(item);
   }
 
   async function queueItems(chosen: PlaylistItem[], next: boolean) {
@@ -1067,7 +1068,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               const many = acting.length > 1;
               const musik = isMusikItem(uri);
               const actions: MenuAction[] = [
-                { key: "play", label: t("playback.play"), onSelect: () => void playFrom(item) },
+                { key: "play", label: t("playback.play"), onSelect: () => void playOrOpen(item) },
                 { key: "play-next", label: t("playlists.playNext"), onSelect: () => void queueItems(acting, true) },
                 { key: "queue", label: t("playlists.addToQueue"), onSelect: () => void queueItems(acting, false) },
                 ...(openable && !musik ? [{ key: "open", label: link ? t("playlists.openLink") : t("actions.open"), onSelect: () => openItem(item) }] : []),
@@ -1118,6 +1119,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                 // Roving focus: Tab lands on the cursor row (the first one before any), arrows move.
                 tabbable: selection.cursor ? selection.cursor === item.id : index === 0,
                 playing: playingUri === uri,
+                onPlay: () => playFrom(item),
                 added: {
                   on: addedOn,
                   label: added,
@@ -1126,7 +1128,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                     ? t("playlists.addedCustomHint", { date: dateFormat.format(new Date(item.added_at)) })
                     : t("playlists.addedHint", { date: added }),
                 },
-                onOpen: musik ? () => void playFrom(item) : () => openItem(item),
+                onOpen: musik ? () => void playOrOpen(item) : () => openItem(item),
                 onDragOver: (e: DragEvent<HTMLLIElement>) => onDragOverRow(e, index),
                 onDrop: (e: DragEvent<HTMLLIElement>) => onDropAt(e, indexFromEvent(e, index)),
                 onClickCapture: (e: MouseEvent<HTMLLIElement>) => onRowClick(e, item, index),
@@ -1214,6 +1216,7 @@ interface ItemRowProps {
   /** When it was added (`on`, YYYY-MM-DD), as shown, and whether that's the user's own date. */
   added: { on: string; label: string; custom: boolean; hint: string };
   onOpen: () => void;
+  onPlay: () => Promise<boolean>;
   onDragOver: (e: DragEvent<HTMLLIElement>) => void;
   onDrop: (e: DragEvent<HTMLLIElement>) => void;
   onClickCapture: (e: MouseEvent<HTMLLIElement>) => void;
@@ -1266,7 +1269,7 @@ function rowMeta(kind: ReactNode, added: ItemRowProps["added"]) {
 }
 
 function EntityItemRow(props: ItemRowProps & { name: string; openable: boolean }) {
-  const { item, index, onOpen, actions, name, openable, added } = props;
+  const { item, index, onOpen, onPlay, actions, name, openable, added } = props;
   const { t } = useI18n();
   return (
     <EntityRow
@@ -1281,6 +1284,7 @@ function EntityItemRow(props: ItemRowProps & { name: string; openable: boolean }
       uri={item.uri}
       openable={openable}
       onOpen={onOpen}
+      onPlay={onPlay}
       actions={actions}
     />
   );

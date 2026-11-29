@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSupabaseClient } from "../../../supabase/client";
 import { useSession } from "../../../supabase/useSession";
 import { entityKey } from "../../../entities/slugs";
-import { toEntityUri } from "../../../entities/uri";
+import { parseEntityUri, toEntityUri } from "../../../entities/uri";
 import type { Json } from "../../../supabase/types";
 import type { LiteApp, LiteAppTree, LiteEntityType, LiteField, LitePage, LiteRecord, LiteRelation, StudioDatabase } from "./types";
 
@@ -87,6 +87,48 @@ export function firstLitePage(app: LiteAppTree): LitePage | undefined {
 
 export const recordUri = (record: Pick<LiteRecord, "id">) => toEntityUri("lite_record", record.id);
 export const appUri = (app: Pick<LiteApp, "id">) => toEntityUri("lite_app", app.id);
+
+/** Entity URIs linked from a record by its declared relations. */
+export function relatedRecordUris(
+  data: unknown,
+  relations: readonly Pick<LiteRelation, "key" | "to_type_id" | "to_entity_type">[],
+): string[] {
+  if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(relations)) return [];
+  const uris: string[] = [];
+  for (const relation of relations) {
+    const value = (data as Record<string, unknown>)[relation.key];
+    const ids = Array.isArray(value) ? value : [value];
+    for (const id of ids) {
+      if (typeof id !== "string" || !/^[\w-]+$/.test(id)) continue;
+      const type = relation.to_type_id ? "lite_record" : relation.to_entity_type;
+      if (type && /^[\w-]+$/.test(type)) uris.push(toEntityUri(type, id));
+    }
+  }
+  return [...new Set(uris)];
+}
+
+/** Related records for a lite_record URI, for recursive playable lookup. */
+export async function relatedLiteRecordUris(uri: string): Promise<string[]> {
+  const parsed = parseEntityUri(uri);
+  if (!parsed || parsed.entityType !== "lite_record" || !/^[\w-]+$/.test(parsed.entityId)) return [];
+  const { data: record, error } = await studioDb()
+    .from("lite_records")
+    .select("app_id, type_id, data")
+    .eq("id", parsed.entityId)
+    .is("soft_deleted_at", null)
+    .maybeSingle();
+  if (error || !record) return [];
+  const { data: relations, error: relationError } = await studioDb()
+    .from("lite_entity_relations")
+    .select("key, to_type_id, to_entity_type")
+    .eq("app_id", record.app_id)
+    .eq("from_type_id", record.type_id);
+  if (relationError || !relations) return [];
+  return relatedRecordUris(
+    record.data,
+    relations as Pick<LiteRelation, "key" | "to_type_id" | "to_entity_type">[],
+  );
+}
 
 /** A field's label: its own, else its key in words. */
 export function fieldLabel(field: LiteField): string {

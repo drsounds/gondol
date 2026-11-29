@@ -98,6 +98,7 @@ export interface PlaybackSnapshot {
 
 /** Turns a URI the coordinator doesn't know (an entity's) into a request; null when it can't play. */
 export type RequestResolver = (uri: string) => Promise<PlayRequest | null> | PlayRequest | null;
+export type RelatedUriResolver = (uri: string) => Promise<string[]> | string[];
 
 const VOLUME_KEY = "gondol:playback:volume";
 
@@ -133,6 +134,7 @@ export class PlaybackCoordinator {
   private listeners = new Set<() => void>();
   private store: ResolutionStore = memoryResolutionStore();
   private resolvers: RequestResolver[] = [];
+  private relatedResolvers: RelatedUriResolver[] = [];
   private active: MediaService | null = null;
   private unlisten: (() => void) | null = null;
   /** Bumped on every play, so a slow lookup for an older one never starts playing. */
@@ -196,6 +198,14 @@ export class PlaybackCoordinator {
     };
   }
 
+  /** Adds a way to find entities related to a URI; returns its removal. */
+  addRelatedUriResolver(resolver: RelatedUriResolver): () => void {
+    this.relatedResolvers.push(resolver);
+    return () => {
+      this.relatedResolvers = this.relatedResolvers.filter((r) => r !== resolver);
+    };
+  }
+
   // ---- what can play ---------------------------------------------------------------------
 
   private mediaServices(): MediaService[] {
@@ -221,8 +231,14 @@ export class PlaybackCoordinator {
     return !!this.directServiceFor(uri);
   }
 
-  /** The request for `uri`: musik: by its identity, else the host's resolvers, else the URI itself. */
+  /** The request for `uri`: by identity, directly, through a host resolver, or via its relations. */
   async requestFor(uri: string, title?: string): Promise<PlayRequest | null> {
+    return this.requestForRelated(uri, title, new Set());
+  }
+
+  private async requestForRelated(uri: string, title: string | undefined, visited: Set<string>): Promise<PlayRequest | null> {
+    if (visited.has(uri)) return null;
+    visited.add(uri);
     const musik = musikPlayRequest(uri);
     if (musik) return title && !musik.title ? { ...musik, title } : musik;
     if (this.directServiceFor(uri)) return { uri, title: title ?? "" };
@@ -232,6 +248,19 @@ export class PlaybackCoordinator {
         if (request) return title && !request.title ? { ...request, title } : request;
       } catch {
         // The next resolver may know it.
+      }
+    }
+    for (const resolveRelated of this.relatedResolvers) {
+      let related: string[];
+      try {
+        related = await resolveRelated(uri);
+      } catch {
+        continue;
+      }
+      for (const relatedUri of related) {
+        if (!relatedUri || visited.has(relatedUri)) continue;
+        const request = await this.requestForRelated(relatedUri, undefined, visited);
+        if (request) return request;
       }
     }
     return null;

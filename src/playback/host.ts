@@ -9,6 +9,8 @@ import type { PlayRequest } from "./types";
 export interface PlaybackHost {
   /** The request for `uri`, or null when it isn't something that plays. */
   toPlayRequest?(uri: string): Promise<PlayRequest | null> | PlayRequest | null;
+  /** Entity URIs related to `uri`; their own relations are followed recursively. */
+  relatedUris?(uri: string): Promise<string[]> | string[];
 }
 
 export const playbackHostHook = defineHook<PlaybackHost>("gondol.playbackHost");
