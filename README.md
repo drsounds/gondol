@@ -86,7 +86,7 @@ The goal for Gondol is to take the Eclipse paradigm to the web: Define a core 'O
 id, names and descriptions per locale, an icon from the bungalow font, the apps it depends on, its
 features (each with a path and icon) and the roles and aspects that decide which sites offer it.
 `index.ts` turns the manifest into an `InternalAppBundle` and attaches the pages, actions and
-widgets. See [Building apps](docs/guide/apps.md).
+widgets. See [Building apps](docs/guide/apps.md). Every app's entities and functions are also reachable as `hm://<app>/<entity>[/<key>]` and `hm://<app>/<function>` URIs, with SUB and PUB for live updates: see [Hermes](docs/guide/hermes.md).
 
 ```
 apps/wiki/
