@@ -25,6 +25,7 @@ import type { EntitySource } from "../entities/lookup";
 import type { Concept, ServiceDefinition } from "../services/concept";
 import { createSurfaceService } from "../playback/surfaceService";
 import { mediaContentTypeResolutions, type MediaPreviewProps } from "../media/contentTypes";
+import { playerResolutions, type PlayerFactories } from "../playback/manifestPlayers";
 import type { EntityType, MessageKey } from "../register";
 
 /**
@@ -64,6 +65,11 @@ export interface AppDefinition {
   concept?: Concept;
   /** Components drawing the files of the manifest's `mediaTypes`, by kind (media/contentTypes.ts); lazyWidget keeps them out of the first load. */
   mediaPreviews?: Record<string, ComponentType<MediaPreviewProps>>;
+  /**
+   * The code of the manifest's `players`, by player id: makes the player (a class implementing
+   * playback/player.ts's Player, usually extending BasePlayer) when the app comes on.
+   */
+  players?: PlayerFactories;
 }
 
 /** `/ideas/{key}/edit` -> key => `/ideas/<key>/edit`. */
@@ -228,6 +234,7 @@ export function defineApp(definition: AppDefinition): InternalAppBundle {
     }
   }
   resolutions.push(...mediaContentTypeResolutions(manifest.id, manifest.mediaTypes, definition.mediaPreviews));
+  resolutions.push(...playerResolutions(manifest.id, manifest.players, manifest.playables, definition.players));
   if (manifest.staticPaths || manifest.uuidPaths || manifest.menuAspects) {
     resolutions.push(answer(routingHook, { staticPaths: manifest.staticPaths, uuidPaths: manifest.uuidPaths, menuAspects: manifest.menuAspects }));
   }

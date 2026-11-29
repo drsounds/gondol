@@ -11,14 +11,14 @@
   padding: 0.5rem 0.875rem;
   border-radius: 999px;
   background: var(--bungalow-color-primary);
-  color: var(--bungalow-color-primary-foreground, #fff);
+  color: var(--bungalow-color-primary-contrast, #fff);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-200%);
   transition: transform 120ms ease;
 }
 .skip-link:focus,
-.skip-link:focus-visible { transform: none; outline: 2px solid var(--bungalow-color-foreground); outline-offset: 2px; }
+.skip-link:focus-visible { transform: none; outline: 2px solid var(--bungalow-color-ink); outline-offset: 2px; }
 [data-region]:focus-visible,
 .action-row:focus-visible,
 .playlist-row:focus-visible { outline: 2px solid var(--bungalow-color-primary); outline-offset: -2px; }
@@ -31,8 +31,8 @@
   place-items: center;
   overflow: hidden;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--bungalow-color-foreground) 10%, transparent);
-  color: var(--bungalow-color-muted-foreground);
+  background: color-mix(in srgb, var(--bungalow-color-ink) 10%, transparent);
+  color: var(--bungalow-color-muted);
 }
 .playback-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .playback-art--sm { width: 3rem; height: 3rem; }
@@ -48,10 +48,10 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--bungalow-color-muted-foreground);
+  color: var(--bungalow-color-muted);
   cursor: pointer;
 }
-.playback-icon:hover:not(:disabled) { color: var(--bungalow-color-foreground); }
+.playback-icon:hover:not(:disabled) { color: var(--bungalow-color-ink); }
 .playback-icon:disabled { opacity: 0.4; cursor: default; }
 .playback-icon svg { width: 1.125rem; height: 1.125rem; }
 .playback-icon--on { color: var(--bungalow-color-primary); position: relative; }
@@ -71,8 +71,8 @@
   height: 2.25rem;
   border: 0;
   border-radius: 999px;
-  background: var(--bungalow-color-foreground);
-  color: var(--bungalow-color-background);
+  background: var(--bungalow-color-ink);
+  color: var(--bungalow-color-canvas);
   cursor: pointer;
 }
 .playback-play svg { width: 1.125rem; height: 1.125rem; }
@@ -84,14 +84,14 @@
 .playback-text-button {
   border: 0;
   background: transparent;
-  color: var(--bungalow-color-muted-foreground);
+  color: var(--bungalow-color-muted);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-.playback-text-button:hover:not(:disabled) { color: var(--bungalow-color-foreground); }
+.playback-text-button:hover:not(:disabled) { color: var(--bungalow-color-ink); }
 .playback-text-button:disabled { opacity: 0.4; cursor: default; }
 
 .playback-transport { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
@@ -102,7 +102,7 @@
 .playback-transport--large .playback-play svg { width: 1.75rem; height: 1.75rem; }
 
 .playback-seek { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
-.playback-seek__time { flex: none; min-width: 2.5rem; font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: var(--bungalow-color-muted-foreground); }
+.playback-seek__time { flex: none; min-width: 2.5rem; font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: var(--bungalow-color-muted); }
 .playback-seek__time:last-child { text-align: right; }
 .playback-volume { display: flex; align-items: center; gap: 0.25rem; }
 
@@ -112,7 +112,7 @@
   height: 1rem;
   margin: 0;
   background: transparent;
-  accent-color: var(--bungalow-color-foreground);
+  accent-color: var(--bungalow-color-ink);
   cursor: pointer;
 }
 .playback-range--volume { flex: none; width: 6rem; }
@@ -127,15 +127,15 @@
   gap: 1rem;
   padding: 0.5rem 1rem;
   border-top: 1px solid var(--bungalow-color-border);
-  background: var(--bungalow-color-background);
-  color: var(--bungalow-color-foreground);
+  background: var(--bungalow-color-canvas);
+  color: var(--bungalow-color-ink);
 }
 .playback-bar__now { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .playback-bar__text { display: flex; flex-direction: column; min-width: 0; }
 .playback-bar__title,
 .playback-bar__meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .playback-bar__title { font-size: 0.875rem; font-weight: 600; }
-.playback-bar__meta { font-size: 0.75rem; color: var(--bungalow-color-muted-foreground); }
+.playback-bar__meta { font-size: 0.75rem; color: var(--bungalow-color-muted); }
 .playback-bar__center { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; max-width: 45rem; width: 100%; justify-self: center; }
 .playback-bar__side { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .playback-bar[data-state="loading"] .playback-bar__meta,
@@ -156,26 +156,60 @@
 .sidebar-bottom { flex: none; padding: 0.5rem; }
 .service-dock { display: flex; flex-direction: column; gap: 0.375rem; }
 .service-dock__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.6875rem; }
-.service-dock__service { color: var(--bungalow-color-muted-foreground); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.service-dock__service { color: var(--bungalow-color-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .service-dock__account { font-size: 0.6875rem; }
 .service-dock__slot {
   width: 100%;
   aspect-ratio: var(--stage-ratio, 16 / 9);
   border-radius: 8px;
-  background: #000;
+  background: #000 center / cover no-repeat;
 }
 .service-dock__art { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 8px; }
 .service-dock__now { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .service-dock__title,
 .service-dock__artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .service-dock__title { font-size: 0.8125rem; font-weight: 600; }
-.service-dock__artist { font-size: 0.75rem; color: var(--bungalow-color-muted-foreground); }
+.service-dock__artist { font-size: 0.75rem; color: var(--bungalow-color-muted); }
 @media (max-width: 63.99rem) { .sidebar-bottom { display: none; } }
 
-/* ---- service surfaces: mounted once, laid over the dock's or the stage's slot --------------- */
-/* No position or z-index here: each surface sets its own z-index (over the dock or over Now playing). */
-.service-surfaces { pointer-events: none; }
-.service-surface { position: fixed; overflow: hidden; border-radius: 8px; background: #000; pointer-events: auto; }
+/* ---- players' components: one element each, moved (or laid) over their place by the player host */
+/* The parking layer: where a component without a place keeps playing, out of sight. */
+/* No position or z-index: overlay players set their own z-index (over the dock or Now playing). */
+.player-parking { pointer-events: none; }
+.player-parking > .player-surface:not([data-place]),
+.player-parking > .player-surface[data-place="hidden"] { position: fixed; left: 0; top: 0; width: 320px; height: 180px; visibility: hidden; pointer-events: none; }
+.player-surface { width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.player-surface[data-place="dock"],
+.player-surface[data-place="stage"] { border-radius: 8px; background: #000; }
+/* A page's slot is as big as what plays in it; the stage and the dock size their own. */
+.player-slot { position: relative; width: 100%; }
+.player-slot > .player-surface { height: auto; }
+.player-slot--idle { aspect-ratio: var(--stage-ratio, 16 / 9); }
+.player-slot__cue {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: #000 center / cover no-repeat;
+  color: #fff;
+  cursor: pointer;
+}
+.player-slot__play {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, #000 55%, transparent);
+  font-size: 1.25rem;
+}
+
+/* The music player's component: every service's surface, the active one visible. */
+.service-surfaces { position: relative; width: 100%; height: 100%; }
+.service-surface { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: #000; }
 .service-surface iframe,
 .service-surface__frame { display: block; width: 100%; height: 100%; border: 0; }
 .service-surface:not([data-active]) { visibility: hidden; pointer-events: none; }
@@ -190,8 +224,8 @@
   padding: max(1rem, env(safe-area-inset-top)) 1.5rem max(1rem, env(safe-area-inset-bottom));
   background:
     radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--bungalow-color-primary) 30%, transparent), transparent 70%),
-    var(--bungalow-color-background);
-  color: var(--bungalow-color-foreground);
+    var(--bungalow-color-canvas);
+  color: var(--bungalow-color-ink);
   visibility: hidden;
   opacity: 0;
   transform: translateY(2rem);
@@ -201,7 +235,7 @@
 .playback-now:focus { outline: none; }
 .playback-now__head { display: flex; align-items: center; gap: 1rem; }
 .playback-now__context { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.playback-now__eyebrow { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bungalow-color-muted-foreground); }
+.playback-now__eyebrow { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bungalow-color-muted); }
 .playback-now__context-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .playback-now__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 1.5rem; overflow: auto; }
 .playback-now__main { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: min(100%, 42rem); margin: 0 auto; }
@@ -209,16 +243,16 @@
 .playback-now__art { width: 100%; display: grid; place-items: center; }
 .playback-now__text { align-self: stretch; }
 .playback-now__title { margin: 0; font-size: 1.5rem; font-weight: 700; }
-.playback-now__artist { margin: 0.25rem 0 0; color: var(--bungalow-color-muted-foreground); }
+.playback-now__artist { margin: 0.25rem 0 0; color: var(--bungalow-color-muted); }
 .playback-now__queue-title { margin: 0 0 0.5rem; font-size: 1rem; }
 .playback-queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.125rem; }
 .playback-queue__row { display: flex; align-items: center; gap: 0.25rem; border-radius: 6px; }
 .playback-queue__row:hover,
-.playback-queue__row:focus-within { background: color-mix(in srgb, var(--bungalow-color-foreground) 8%, transparent); }
+.playback-queue__row:focus-within { background: color-mix(in srgb, var(--bungalow-color-ink) 8%, transparent); }
 .playback-queue__play { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 0.375rem 0.5rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .playback-queue__title,
 .playback-queue__meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.playback-queue__meta { font-size: 0.75rem; color: var(--bungalow-color-muted-foreground); }
+.playback-queue__meta { font-size: 0.75rem; color: var(--bungalow-color-muted); }
 @media (min-width: 64rem) {
   .playback-now__body { grid-template-columns: minmax(0, 1fr) 20rem; }
   .playback-now__queue { overflow: auto; }
@@ -236,14 +270,14 @@
   border: 1px solid transparent;
   cursor: pointer;
 }
-.playback-match:hover { background: color-mix(in srgb, var(--bungalow-color-foreground) 6%, transparent); }
+.playback-match:hover { background: color-mix(in srgb, var(--bungalow-color-ink) 6%, transparent); }
 .playback-match--picked { border-color: var(--bungalow-color-primary); background: color-mix(in srgb, var(--bungalow-color-primary) 10%, transparent); }
 .playback-match input { accent-color: var(--bungalow-color-primary); }
 .playback-match__text { display: flex; flex-direction: column; min-width: 0; }
 .playback-match__title { font-weight: 600; }
 .playback-match__title,
 .playback-match__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.playback-match__meta { font-size: 0.75rem; color: var(--bungalow-color-muted-foreground); }
+.playback-match__meta { font-size: 0.75rem; color: var(--bungalow-color-muted); }
 
 /* ---- the music services page ------------------------------------------------------------- */
 .music-services { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -262,3 +296,29 @@
 /* ---- playlists: the playing row ---------------------------------------------------------- */
 .playlist-row--playing .library-row__label,
 .playlist-row--playing .entity-row__number { color: var(--bungalow-color-primary); }
+
+/* ---- switching the bar between players with something loaded ------------------------------ */
+.player-switcher { display: flex; gap: 0.25rem; min-width: 0; }
+.player-switcher__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 14rem;
+  min-width: 0;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--bungalow-color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bungalow-color-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.player-switcher__chip:hover { background: color-mix(in srgb, var(--bungalow-color-ink) 8%, transparent); }
+.player-switcher__dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--bungalow-color-muted); }
+.player-switcher__chip[data-playing] .player-switcher__dot { background: var(--bungalow-color-primary); }
+.player-switcher__name { flex: none; font-weight: 600; }
+.player-switcher__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bungalow-color-muted); }
+@media (max-width: 63.99rem) {
+  .player-switcher__title { display: none; }
+}
