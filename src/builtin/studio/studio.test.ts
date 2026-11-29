@@ -78,6 +78,18 @@ describe("studio", () => {
     ).toEqual(["gondol:lite_record:p1", "gondol:lite_record:p2", "gondol:person:u1"]);
   });
 
+  test("record relations accept matching entity URIs as well as IDs", () => {
+    expect(
+      relatedRecordUris(
+        { pots: ["p1", "gondol:lite_record:p1", "gondol:lite_record:p2", "gondol:person:p3"], owner: ["gondol:person:u1", "https://example.com", "gondol:person:bad/id"] },
+        [
+          { key: "pots", to_type_id: "pot-type", to_entity_type: null },
+          { key: "owner", to_type_id: null, to_entity_type: "person" },
+        ],
+      ),
+    ).toEqual(["gondol:lite_record:p1", "gondol:lite_record:p2", "gondol:person:u1"]);
+  });
+
   test("a page offers New for the types it shows, unless a RecordList already does", () => {
     const pot: LiteEntityType = { ...plant, id: "t2", key: "pot", name: "Pot", plural_name: "Pots" };
     const two: LiteAppTree = { ...app, types: [plant, pot] };

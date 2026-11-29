@@ -44,6 +44,7 @@ export function RecordSheet({
       onClose={onClose}
       closeLabel={t("studio.close")}
       uri={record ? recordUri(record) : undefined}
+      entityName={record?.title}
       onSubmit={(event) => {
         event.preventDefault();
         if (missing.length) return;

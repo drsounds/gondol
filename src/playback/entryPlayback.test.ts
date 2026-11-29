@@ -3,8 +3,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BasePlayer, type PlayItem } from "./player";
 import { playerHost } from "./playerHost";
-import { playEntity, useEntityPlayable } from "./PlayerStage";
+import { findEntityTarget, playEntity, useEntityPlayable } from "./PlayerStage";
 import { playback } from "./coordinator";
+import { relatedRecordUris } from "../builtin/studio/models/studio";
 
 class EntryPlayer extends BasePlayer {
   loaded: PlayItem | null = null;
@@ -78,6 +79,28 @@ describe("entry playback", () => {
     const removeRelations = playback.addRelatedUriResolver((uri) => uri === "gondol:series:1" ? ["gondol:episode:direct"] : []);
     try {
       expect(await playEntity({ uri: "gondol:series:1", title: "Series" })).toBe(true);
+      expect(player.loaded?.uri).toBe("gondol:episode:direct");
+    } finally {
+      removeRelations();
+      removePlayer();
+    }
+  });
+
+  test("studio URI-valued relations resolve through multiple records to a player", async () => {
+    const player = new EntryPlayer();
+    const removePlayer = playerHost.register(player);
+    const relation = [{ key: "next", to_type_id: "type", to_entity_type: null }];
+    const removeRelations = playback.addRelatedUriResolver((uri) => {
+      if (uri === "gondol:lite_record:1") return relatedRecordUris({ next: "gondol:lite_record:2" }, relation);
+      if (uri === "gondol:lite_record:2") return relatedRecordUris({ next: "gondol:episode:direct" }, [{ key: "next", to_type_id: null, to_entity_type: "episode" }]);
+      return [];
+    });
+    try {
+      expect(await findEntityTarget({ uri: "gondol:lite_record:1", title: "Record" })).toMatchObject({
+        player,
+        item: { uri: "gondol:episode:direct" },
+      });
+      expect(await playEntity({ uri: "gondol:lite_record:1", title: "Record" })).toBe(true);
       expect(player.loaded?.uri).toBe("gondol:episode:direct");
     } finally {
       removeRelations();

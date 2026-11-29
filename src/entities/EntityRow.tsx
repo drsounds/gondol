@@ -1,8 +1,9 @@
-import { useEffect, useRef, type LiHTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { type LiHTMLAttributes, type ReactNode } from "react";
 import { ActionMenu, type MenuAction } from "./ActionMenu";
 import { EntityArt } from "./EntityArt";
 import { parseEntityUri } from "./uri";
 import { playEntity } from "../playback/PlayerStage";
+import { useEntityRowInteraction } from "./useEntityRowInteraction";
 
 interface Props extends Omit<LiHTMLAttributes<HTMLLIElement>, "children" | "title"> {
   name: string;
@@ -43,53 +44,7 @@ export const rowNumber = (n: number) => String(n).padStart(2, "0");
 export function EntityRow({ name, meta, uri, art, number, openable = true, onOpen, onPlay, playOnDoubleClick = true, hint, aside, actions = [], mainTabIndex, className, ...li }: Props) {
   const parsed = uri ? parseEntityUri(uri) : null;
   const play = onPlay ?? (uri ? () => playEntity({ uri, title: name }) : undefined);
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pointerType = useRef<string | null>(null);
-  useEffect(
-    () => () => {
-      if (clickTimer.current) clearTimeout(clickTimer.current);
-    },
-    [],
-  );
-  const playOrOpen = () => {
-    if (!play) {
-      onOpen?.();
-      return;
-    }
-    try {
-      void Promise.resolve(play()).then((played) => {
-        if (!played) onOpen?.();
-      }).catch(() => onOpen?.());
-    } catch {
-      onOpen?.();
-    }
-  };
-  const onMainClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (!play || event.detail === 0) {
-      onOpen?.();
-      return;
-    }
-    if (pointerType.current === "touch" || (typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches)) {
-      playOrOpen();
-      return;
-    }
-    if (!playOnDoubleClick) {
-      onOpen?.();
-      return;
-    }
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = setTimeout(() => {
-      clickTimer.current = null;
-      onOpen?.();
-    }, 400);
-  };
-  const onMainDoubleClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (!play || !playOnDoubleClick) return;
-    event.preventDefault();
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = null;
-    playOrOpen();
-  };
+  const interaction = useEntityRowInteraction(play, onOpen, playOnDoubleClick);
   return (
     <li {...li} className={["library-row library-row--entity action-row", className].filter(Boolean).join(" ")}>
       {number != null ? <span className="entity-row__number">{rowNumber(number)}</span> : null}
@@ -97,9 +52,7 @@ export function EntityRow({ name, meta, uri, art, number, openable = true, onOpe
         type="button"
         className="library-row__main"
         disabled={!openable && !play}
-        onPointerDown={(event) => { pointerType.current = event.pointerType; }}
-        onClick={onMainClick}
-        onDoubleClick={onMainDoubleClick}
+        {...interaction}
         title={hint}
         tabIndex={mainTabIndex}
       >
