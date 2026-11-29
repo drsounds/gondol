@@ -254,18 +254,60 @@ const PLACEHOLDERS: Record<PolicyLocale, Required<ConsentController>> = {
   },
 };
 
-/** The controller's details with placeholders for anything unset. */
+/**
+ * The controller's details. Before the host names a controller, everything shows as a placeholder;
+ * once it has, the details it left out (a private person has no registration number, a controller
+ * may be reached by post only) are left out of the text instead, as empty strings.
+ */
 export function controllerDetails(locale: PolicyLocale): Required<ConsentController> {
   const set = getConsentConfig().controller;
+  const named = !!set.name?.trim();
   const fallback = PLACEHOLDERS[locale];
-  const pick = (key: keyof ConsentController) => set[key]?.trim() || fallback[key];
+  const pick = (key: keyof ConsentController) => set[key]?.trim() || (named ? "" : fallback[key]);
   return {
     name: pick("name"),
     organizationNumber: pick("organizationNumber"),
     address: pick("address"),
     email: pick("email"),
-    privacyContact: set.privacyContact?.trim() || set.email?.trim() || fallback.privacyContact,
+    privacyContact: set.privacyContact?.trim() || set.email?.trim() || (named ? "" : fallback.privacyContact),
   };
+}
+
+/** The controller paragraphs: who they are, where they are and how to reach them, from what is set. */
+function controllerBlocks(c: Required<ConsentController>, locale: PolicyLocale): PolicyBlock[] {
+  const sv = locale === "sv";
+  const who = [c.name, c.organizationNumber ? (sv ? `(org.nr ${c.organizationNumber})` : `(reg. no. ${c.organizationNumber})`) : ""].filter(Boolean).join(" ");
+  const where = c.address ? `, ${c.address},` : "";
+  const blocks: PolicyBlock[] = [
+    {
+      kind: "p",
+      text: sv
+        ? `${who}${where} är personuppgiftsansvarig för behandlingen av dina personuppgifter i appen.`
+        : `${who}${where} is the controller of your personal data in the app.`,
+    },
+  ];
+  const reach = [c.email, c.address].filter(Boolean);
+  if (reach.length) {
+    blocks.push({
+      kind: "p",
+      text: sv
+        ? `Du når oss ${c.email ? `på ${c.email}` : ""}${c.email && c.address ? " eller " : ""}${c.address ? `med brev till ${c.name}, ${c.address}` : ""}.`
+        : `You can reach us ${c.email ? `at ${c.email}` : ""}${c.email && c.address ? " or " : ""}${c.address ? `by post to ${c.name}, ${c.address}` : ""}.`,
+    });
+  }
+  if (c.privacyContact && c.privacyContact !== c.email) {
+    blocks.push({
+      kind: "p",
+      text: sv ? `Frågor om dataskydd kan du ställa till ${c.privacyContact}.` : `Questions about data protection can go to ${c.privacyContact}.`,
+    });
+  }
+  return blocks;
+}
+
+/** How to reach the controller in a sentence ("på x" / "at x", else by post). */
+function contactPhrase(c: Required<ConsentController>, locale: PolicyLocale): string {
+  if (locale === "sv") return c.email ? `på ${c.email}` : c.address ? `med brev till ${c.name}, ${c.address}` : "";
+  return c.email ? `at ${c.email}` : c.address ? `by post to ${c.name}, ${c.address}` : "";
 }
 
 /** The policy's sections in `locale`. */
@@ -285,10 +327,7 @@ function swedish(c: Required<ConsentController>, abroad: string[]): PolicySectio
     {
       id: "controller",
       heading: "Personuppgiftsansvarig",
-      blocks: [
-        { kind: "p", text: `${c.name} (org.nr ${c.organizationNumber}), ${c.address}, är personuppgiftsansvarig för behandlingen av dina personuppgifter i appen. Du når oss på ${c.email}.` },
-        { kind: "p", text: `Frågor om dataskydd kan du ställa till ${c.privacyContact}.` },
-      ],
+      blocks: controllerBlocks(c, "sv"),
     },
     {
       id: "data",
@@ -356,9 +395,9 @@ function swedish(c: Required<ConsentController>, abroad: string[]): PolicySectio
         {
           kind: "list",
           items: [
-            "Konto och innehåll: så länge du har ditt konto. När du tar bort kontot raderas uppgifterna inom [30] dagar och ur säkerhetskopior inom [90] dagar.",
-            "Tekniska loggar: högst [12] månader.",
-            "Statistik och telemetri: högst [14] månader, därefter bara i sammanställd form.",
+            "Konto och innehåll: så länge du har ditt konto. När du tar bort kontot raderas uppgifterna inom 30 dagar och ur säkerhetskopior inom 90 dagar.",
+            "Tekniska loggar: högst 12 månader.",
+            "Statistik och telemetri: högst 14 månader, därefter bara i sammanställd form.",
             "Uppgifter som lag kräver att vi sparar: så länge lagen kräver.",
           ],
         },
@@ -381,7 +420,7 @@ function swedish(c: Required<ConsentController>, abroad: string[]): PolicySectio
             "när som helst ta tillbaka ett samtycke, utan att det påverkar behandlingen innan dess.",
           ],
         },
-        { kind: "p", text: `Kontakta oss på ${c.email} för att använda dina rättigheter. Vi svarar inom en månad.` },
+        { kind: "p", text: `Kontakta oss ${contactPhrase(c, "sv")} för att använda dina rättigheter. Vi svarar inom en månad.` },
       ],
     },
     {
@@ -413,10 +452,7 @@ function english(c: Required<ConsentController>, abroad: string[]): PolicySectio
     {
       id: "controller",
       heading: "Data controller",
-      blocks: [
-        { kind: "p", text: `${c.name} (reg. no. ${c.organizationNumber}), ${c.address}, is the controller of your personal data in the app. You can reach us at ${c.email}.` },
-        { kind: "p", text: `Questions about data protection can go to ${c.privacyContact}.` },
-      ],
+      blocks: controllerBlocks(c, "en"),
     },
     {
       id: "data",
@@ -484,9 +520,9 @@ function english(c: Required<ConsentController>, abroad: string[]): PolicySectio
         {
           kind: "list",
           items: [
-            "Account and content: for as long as you have your account. When you delete it, the data is erased within [30] days, and from backups within [90] days.",
-            "Technical logs: at most [12] months.",
-            "Statistics and telemetry: at most [14] months, after that only in aggregated form.",
+            "Account and content: for as long as you have your account. When you delete it, the data is erased within 30 days, and from backups within 90 days.",
+            "Technical logs: at most 12 months.",
+            "Statistics and telemetry: at most 14 months, after that only in aggregated form.",
             "Data the law requires us to keep: for as long as the law requires.",
           ],
         },
@@ -509,7 +545,7 @@ function english(c: Required<ConsentController>, abroad: string[]): PolicySectio
             "withdraw a consent at any time, without affecting the processing before that.",
           ],
         },
-        { kind: "p", text: `Contact us at ${c.email} to use your rights. We answer within one month.` },
+        { kind: "p", text: `Contact us ${contactPhrase(c, "en")} to use your rights. We answer within one month.` },
       ],
     },
     {

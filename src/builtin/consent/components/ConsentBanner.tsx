@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { Button } from "../../../design-system/bungalow-79d923";
 import { useI18n } from "../../../i18n/i18n";
-import { useConsent } from "../models";
+import { getLocalizedText } from "../../../apps/types";
+import { getServices, useConsent } from "../models";
+import { useCountryName } from "./countries";
 import { ConsentChoices } from "./ConsentChoices";
 import { useInAppLink } from "./links";
 
@@ -12,7 +14,8 @@ import { useInAppLink } from "./links";
  * (sign-in, a public site), so the notice is there from the very first visit.
  */
 export function ConsentBanner({ policyPath = "/privacy" }: { policyPath?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const country = useCountryName();
   const consent = useConsent();
   const link = useInAppLink();
   const titleId = useId();
@@ -36,6 +39,19 @@ export function ConsentBanner({ policyPath = "/privacy" }: { policyPath?: string
             {t("consent.readPolicy")}
           </a>
         </p>
+        <details className="consent-banner__services">
+          <summary>{t("consent.whoStores")}</summary>
+          <p className="consent-banner__text">{t("consent.whoStoresIntro")}</p>
+          <ul>
+            {getServices().map((s) => (
+              <li key={s.id}>
+                <strong>{s.name}</strong>
+                {s.provider && s.provider !== s.name ? ` (${s.provider})` : ""}, {s.countries.map(country).join(", ")}:{" "}
+                {getLocalizedText(s.purpose, locale)}
+              </li>
+            ))}
+          </ul>
+        </details>
         {choosing ? <ConsentChoices value={choice} onChange={setChoice} /> : null}
       </div>
       <div className="consent-banner__actions">
