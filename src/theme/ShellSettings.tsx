@@ -11,6 +11,7 @@ import {
   DESKTOP_LAYOUTS,
   HEADER_TINTS,
   MENU_STYLES,
+  PLAY_BUTTON_POSITIONS,
   PLAYER_VISIBILITIES,
   SHEET_STYLES,
   useUserTheme,
@@ -18,6 +19,7 @@ import {
   type DesktopLayout,
   type HeaderTint,
   type MenuStyle,
+  type PlayButtonPosition,
   type PlayerVisibility,
   type SheetStyle,
   type ShellSettings as Shell,
@@ -45,6 +47,8 @@ export function ShellSettings() {
     sheetStyle: !!useSitePreferenceLock("sheetStyle"),
     activeTab: !!useSitePreferenceLock("activeTab"),
     tableLines: !!useSitePreferenceLock("tableLines"),
+    menuRing: !!useSitePreferenceLock("menuRing"),
+    playButton: !!useSitePreferenceLock("playButton"),
     loadingBar: !!useSitePreferenceLock("loadingBar"),
     menuFade: !!useSitePreferenceLock("menuFade"),
     staggeredTransitions: !!useSitePreferenceLock("staggeredTransitions"),
@@ -193,6 +197,31 @@ export function ShellSettings() {
         </label>
         <SiteLockHint preference="tableLines" />
       </div>
+      <div className="bungalow-field">
+        <label className="bungalow-check">
+          <input
+            type="checkbox"
+            checked={!!preferences.menuRing}
+            disabled={locked.menuRing}
+            onChange={(e) => update({ menuRing: e.target.checked })}
+          />
+          <span>{t("appearance.menuRing")}</span>
+        </label>
+        <p className="muted">{t("appearance.menuRing.hint")}</p>
+        <SiteLockHint preference="menuRing" />
+      </div>
+      <Select
+        label={t("appearance.playButton")}
+        hint={t("appearance.playButton.hint")}
+        value={preferences.playButton ?? "start"}
+        disabled={locked.playButton}
+        onChange={(e) => update({ playButton: e.target.value as PlayButtonPosition })}
+      >
+        {PLAY_BUTTON_POSITIONS.map((option) => (
+          <option key={option} value={option}>{t(`appearance.playButton.${option}` as MessageKey)}</option>
+        ))}
+      </Select>
+      <SiteLockHint preference="playButton" />
       <div className="bungalow-field">
         <label className="bungalow-check">
           <input
