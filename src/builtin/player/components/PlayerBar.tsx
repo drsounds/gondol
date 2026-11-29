@@ -19,7 +19,8 @@ import { ExpandIcon } from "./icons";
 export function PlayerBar({ alwaysShow }: AppBottomWidgetProps) {
   const { player, state } = useShownPlayer();
   if (!player) return null;
-  if (!state.item && !player.showIdle && !alwaysShow) return null;
+  // Nothing loaded: only with the player setting "always" (an idle bar, the task player's).
+  if (!state.item && (!alwaysShow || !player.showIdle)) return null;
   const Bar = player.Bar;
   return Bar ? <Bar player={player} state={state} place={playerHost.placeOf(player.id)} /> : <GenericBar player={player} />;
 }

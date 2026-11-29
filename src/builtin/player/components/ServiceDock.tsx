@@ -18,8 +18,9 @@ export function ServiceDock({ collapsed }: AppSidebarWidgetProps) {
   const { player, state } = useShownPlayer();
   const { title, artist, imageUrl, status } = useNowPlayingText();
   const slotRef = usePlayerSlot("dock");
-  if (collapsed || !player || !state.item) return null;
-  const hasSurface = !!player.Component && player.surface !== "none" && state.aspectRatio !== undefined;
+  // Players with nothing to show (a task's timer) keep to the bar.
+  if (collapsed || !player || !state.item || player.surface === "none") return null;
+  const hasSurface = !!player.Component && state.aspectRatio !== undefined;
   const Extras = player.DockExtras;
   return (
     <section className="service-dock" aria-label={t("playback.serviceDock")} data-player={player.id}>
@@ -31,7 +32,8 @@ export function ServiceDock({ collapsed }: AppSidebarWidgetProps) {
         <div
           ref={slotRef}
           className="service-dock__slot"
-          style={{ "--stage-ratio": state.aspectRatio ?? 16 / 9, "--player-surface-z": 15 } as CSSProperties}
+          // The item's picture shows while its component is elsewhere (back on its page).
+          style={{ "--stage-ratio": state.aspectRatio ?? 16 / 9, "--player-surface-z": 15, backgroundImage: imageUrl ? `url("${imageUrl}")` : undefined } as CSSProperties}
           aria-label={t("playback.servicePlayer", { service: player.name })}
         />
       ) : (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useResolutions } from "../apps/contributions";
 import { IDLE_PLAYER_STATE, isPlayingState, type LoadOptions, type Player, type PlayerState, type PlayItem } from "./player";
@@ -75,7 +75,13 @@ function PlayerPortal({ player }: { player: Player }) {
   const element = playerHost.elementFor(player);
   const Component = player.Component;
   if (!element || !Component) return null;
-  return createPortal(<Component player={player} state={state} place={playerHost.placeOf(player.id)} />, element);
+  // A boundary of its own: a lazily loaded component never suspends the other players.
+  return createPortal(
+    <Suspense fallback={null}>
+      <Component player={player} state={state} place={playerHost.placeOf(player.id)} />
+    </Suspense>,
+    element,
+  );
 }
 
 /** A ref for the stage in Now playing or the dock in the menu (optionally for one player only). */

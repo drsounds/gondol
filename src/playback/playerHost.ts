@@ -39,10 +39,15 @@ interface Slot {
   playerId?: string | null;
 }
 
-/** Whether the element is laid out with room in it (not display: none, not in an inert subtree). */
-function shown(element: HTMLElement): boolean {
+/**
+ * Whether the element is laid out (not display: none, not in an inert subtree), with room in it:
+ * a stage or a dock sizes itself; a page slot is as tall as what plays in it, so it only has to be
+ * laid out.
+ */
+function shown(element: HTMLElement, sized = true): boolean {
   if (!element.isConnected) return false;
   if (element.closest("[inert]")) return false;
+  if (!sized) return element.getClientRects().length > 0;
   const rect = element.getBoundingClientRect();
   return rect.width >= 2 && rect.height >= 2;
 }
@@ -100,10 +105,12 @@ export class PlayerHost {
   private computeShown(activeId: string | null): string | null {
     const active = activeId ? this.players.get(activeId) : undefined;
     if (active && active.getState().item) return active.id;
-    for (const player of this.players.values()) if (player.showIdle && player.getState().item) return player.id;
-    if (active) return active.id;
-    for (const player of this.players.values()) if (player.showIdle) return player.id;
-    return null;
+    // Nothing active with an item: one that shows while idle (a loaded task), else the active one.
+    const idle = [...this.players.values()].filter((player) => player.showIdle);
+    const withItem = idle.find((player) => player.getState().item);
+    if (withItem) return withItem.id;
+    if (idle[0]) return idle[0].id;
+    return active?.id ?? null;
   }
 
   // ---- players ---------------------------------------------------------------------------------
@@ -410,7 +417,7 @@ export class PlayerHost {
     const find = (place: SlotPlace, match: (slot: Slot) => boolean) => {
       // The newest first: a page that just opened wins over one that is going.
       const list = [...this.slots].reverse();
-      return list.find((slot) => slot.place === place && match(slot) && shown(slot.element)) ?? null;
+      return list.find((slot) => slot.place === place && match(slot) && shown(slot.element, place !== "page")) ?? null;
     };
     if (isShown && this.snapshot.nowPlayingOpen) {
       const stage = find("stage", (slot) => !slot.playerId || slot.playerId === player.id);

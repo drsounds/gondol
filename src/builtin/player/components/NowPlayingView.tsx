@@ -1,6 +1,6 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { useI18n } from "../../../i18n/i18n";
-import type { Player } from "../../../playback/player";
+import type { Player, PlayerState } from "../../../playback/player";
 import { playerHost } from "../../../playback/playerHost";
 import { usePlayerHost, usePlayerSlot, usePlayerState } from "../../../playback/PlayerStage";
 import { playback } from "../../../playback/coordinator";
@@ -37,6 +37,10 @@ function CustomNowPlaying({ player, open, close }: { player: Player; open: boole
   return <View player={player} state={state} open={open} close={close} />;
 }
 
+function hasStageFor(player: Player | undefined, state: PlayerState): boolean {
+  return !!player?.Component && player.surface !== "none" && state.aspectRatio !== undefined;
+}
+
 function GenericNowPlaying({ player, open }: { player: Player | undefined; open: boolean }) {
   const { t } = useI18n();
   const state = usePlayerState(player);
@@ -60,8 +64,15 @@ function GenericNowPlaying({ player, open }: { player: Player | undefined; open:
     if (player && !state.item) setNowPlayingOpen(false);
   }, [player, state.item]);
   useEscape(open, () => setNowPlayingOpen(false));
+  // The stage only counts as a place once the view is no longer inert (this commit) and laid out
+  // (the next frame, after its opening transition starts): arrange again at both.
+  useLayoutEffect(() => {
+    playerHost.arrange();
+    const frame = requestAnimationFrame(() => playerHost.arrange());
+    return () => cancelAnimationFrame(frame);
+  }, [open, hasStageFor(player, state)]);
 
-  const hasStage = !!player?.Component && player.surface !== "none" && state.aspectRatio !== undefined;
+  const hasStage = hasStageFor(player, state);
   const ratio = state.aspectRatio ?? 16 / 9;
   const Aside = player?.NowPlayingAside;
   const context = player?.id === "music" ? playback.getSnapshot().context?.label : undefined;
