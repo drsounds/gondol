@@ -186,6 +186,8 @@ same task as the slot's ref callback (a media element moved within one task does
 for YouTube's iframe) stay in the fixed layer and are laid over their place each frame, clipped to
 the scrolling area. `PlayerSlot` cues the item when its player is free, so the page shows the real
 player before it plays, and shows a poster with a play button while the player plays something else.
+Where many slots share a view (a board of cards), pass `cue={false}`: each shows its poster and play
+button until it is played.
 
 Now playing is always mounted and shown with `visibility` (and `inert`), never by mounting it, for
 the same reason.

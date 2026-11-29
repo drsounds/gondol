@@ -112,6 +112,11 @@ export interface PlayerSlotProps {
   style?: CSSProperties;
   /** Overrides the player found through the playable declarations. */
   player?: string;
+  /**
+   * Cue the item while the player is free (default true). Turn it off where many slots share a
+   * view (a board of cards): each shows its fallback until it is played.
+   */
+  cue?: boolean;
 }
 
 /**
@@ -119,7 +124,7 @@ export interface PlayerSlotProps {
  * leaving the page hands it to Now playing, the dock or the parking layer without stopping it, and
  * coming back to the page brings it back.
  */
-export function PlayerSlot({ item, autoPlay = false, startMs, fallback, className, style, player: playerId }: PlayerSlotProps) {
+export function PlayerSlot({ item, autoPlay = false, startMs, fallback, className, style, player: playerId, cue = true }: PlayerSlotProps) {
   usePlayerHost();
   const player = playerId ? playerHost.get(playerId) : playerHost.playerFor(item.uri, item);
   const state = usePlayerState(player);
@@ -133,10 +138,10 @@ export function PlayerSlot({ item, autoPlay = false, startMs, fallback, classNam
   useEffect(() => {
     if (!playerKey || loaded) return;
     if (autoPlay) void playerHost.play(latest.current, { autoPlay: true, startMs, player: playerKey });
-    else if (!busyElsewhere) void playerHost.play(latest.current, { autoPlay: false, startMs, player: playerKey });
+    else if (cue && !busyElsewhere) void playerHost.play(latest.current, { autoPlay: false, startMs, player: playerKey });
     // Only on arrival (a new item or player), not on every state change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.uri, playerKey, autoPlay]);
+  }, [item.uri, playerKey, autoPlay, cue]);
 
   const remove = useRef<(() => void) | null>(null);
   const uri = item.uri;
