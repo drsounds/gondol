@@ -165,6 +165,7 @@
     "./builtin/consent/components/ConsentChoices": "./src/builtin/consent/components/ConsentChoices.tsx",
     "./builtin/consent/components/CookieSettings": "./src/builtin/consent/components/CookieSettings.tsx",
     "./builtin/consent/components/PrivacyPolicy": "./src/builtin/consent/components/PrivacyPolicy.tsx",
+    "./builtin/consent/components/countries": "./src/builtin/consent/components/countries.ts",
     "./builtin/consent/components/links": "./src/builtin/consent/components/links.ts",
     "./builtin/consent/features/cookies/src/pages/CookiesPage": "./src/builtin/consent/features/cookies/src/pages/CookiesPage.tsx",
     "./builtin/consent/features/privacy/src/pages/PrivacyPage": "./src/builtin/consent/features/privacy/src/pages/PrivacyPage.tsx",
