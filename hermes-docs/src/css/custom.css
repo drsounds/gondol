@@ -1,0 +1,36 @@
+/* Gondol's teal accent, like the apps' default. */
+:root {
+  --ifm-color-primary: #0f7c80;
+  --ifm-color-primary-dark: #0e7073;
+  --ifm-color-primary-darker: #0d696d;
+  --ifm-color-primary-darkest: #0a565a;
+  --ifm-color-primary-light: #11888d;
+  --ifm-color-primary-lighter: #128f93;
+  --ifm-color-primary-lightest: #15a2a6;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #3cc4c9;
+  --ifm-color-primary-dark: #33b4b9;
+  --ifm-color-primary-darker: #30aaaf;
+  --ifm-color-primary-darkest: #278c90;
+  --ifm-color-primary-light: #55ccd0;
+  --ifm-color-primary-lighter: #62d0d4;
+  --ifm-color-primary-lightest: #86dcdf;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}
+
+.hm-method {
+  display: inline-block;
+  min-width: 4.2em;
+  padding: 0 0.4em;
+  border-radius: 4px;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.85em;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: var(--ifm-color-primary-darkest);
+}

@@ -12,6 +12,7 @@ export default {
       { text: "Guide", link: "/guide/getting-started" },
       { text: "Tutorial", link: "/tutorial/first-app" },
       { text: "Reference", link: "/reference/modules" },
+      { text: "hm:// protocol", link: "https://drsounds.github.io/gondol/hermes/" },
     ],
     sidebar: [
       {
@@ -50,6 +51,7 @@ export default {
           { text: "Platform services", link: "/guide/platform" },
           { text: "App APIs (OpenAPI)", link: "/guide/api" },
           { text: "App functions and MCP", link: "/guide/functions" },
+          { text: "Hermes (hm:// URIs)", link: "/guide/hermes" },
           { text: "Remote apps", link: "/guide/remote-apps" },
         ],
       },
