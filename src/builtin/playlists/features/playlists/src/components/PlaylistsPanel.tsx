@@ -49,6 +49,7 @@ import { EntityHeader, EntityHeaderType, EntityPlayButton, EntityToolbar } from 
 import { SkeletonHeader, SkeletonRows } from "../../../../../../shell/Skeleton";
 import { useSiteShows } from "../../../../../../sites/sites";
 import { playback } from "../../../../../../playback/coordinator";
+import { findEntityTarget, playEntityTarget } from "../../../../../../playback/PlayerStage";
 import { usePlaybackSelector } from "../../../../../../playback/usePlayback";
 import { musikLabel, parseMusikUri } from "../../../../../../playback/musikUri";
 import type { PlayRequest } from "../../../../../../playback/types";
@@ -805,18 +806,24 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
   async function playFrom(item?: PlaylistItem) {
     const generation = ++playGeneration.current;
     const from = item ? items.findIndex((i) => i.id === item.id) : 0;
-    const head = await requestsFor(items.slice(Math.max(0, from), Math.max(0, from) + 1));
-    if (generation !== playGeneration.current) return true;
-    if (item && head.length === 0) return false;
-    const rest = await requestsFor(items.slice(Math.max(0, from) + 1));
-    if (generation !== playGeneration.current) return true;
-    const all = [...head, ...rest];
-    if (all.length === 0) {
-      showToast(t("playlists.nothingToPlay"));
-      return false;
+    for (let index = Math.max(0, from); index < items.length; index++) {
+      const current = items[index];
+      const [request] = await requestsFor([current]);
+      if (generation !== playGeneration.current) return true;
+      if (request) {
+        const rest = await requestsFor(items.slice(index + 1));
+        if (generation !== playGeneration.current) return true;
+        await playback.playQueue([request, ...rest], 0, playContext);
+        return true;
+      }
+      const title = current.title ?? labelFor(labels, current.uri) ?? current.uri;
+      const target = await findEntityTarget({ uri: current.uri, title });
+      if (generation !== playGeneration.current) return true;
+      if (target) return playEntityTarget(target, title);
+      if (item) return false;
     }
-    await playback.playQueue(all, 0, playContext);
-    return true;
+    showToast(t("playlists.nothingToPlay"));
+    return false;
   }
 
   async function playOrOpen(item: PlaylistItem) {

@@ -126,6 +126,18 @@ describe("playback coordinator", () => {
     });
   });
 
+  test("resolver subscriptions track registration and removal", () => {
+    const { coordinator } = setup();
+    const versions: number[] = [];
+    const unsubscribe = coordinator.subscribeResolvers(() => versions.push(coordinator.getResolverVersion()));
+    const removeRequest = coordinator.addRequestResolver(() => null);
+    const removeRelated = coordinator.addRelatedUriResolver(() => []);
+    removeRequest();
+    removeRelated();
+    unsubscribe();
+    expect(versions).toEqual([1, 2, 3, 4]);
+  });
+
   test("repeat one and previous", async () => {
     const { coordinator, tube } = setup();
     await coordinator.playQueue([

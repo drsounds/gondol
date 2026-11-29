@@ -1,5 +1,6 @@
 import { hasAspect, serviceManager as defaultServiceManager, type Service, type ServiceManager } from "../services/service";
 import { isMusikUri } from "./musikUri";
+import type { PlayItem } from "./player";
 import {
   mediaAspect,
   musicAspect,
@@ -98,7 +99,8 @@ export interface PlaybackSnapshot {
 
 /** Turns a URI the coordinator doesn't know (an entity's) into a request; null when it can't play. */
 export type RequestResolver = (uri: string) => Promise<PlayRequest | null> | PlayRequest | null;
-export type RelatedUriResolver = (uri: string) => Promise<string[]> | string[];
+export type RelatedPlayable = string | PlayItem;
+export type RelatedUriResolver = (uri: string) => Promise<RelatedPlayable[]> | RelatedPlayable[];
 
 const VOLUME_KEY = "gondol:playback:volume";
 
@@ -135,6 +137,8 @@ export class PlaybackCoordinator {
   private store: ResolutionStore = memoryResolutionStore();
   private resolvers: RequestResolver[] = [];
   private relatedResolvers: RelatedUriResolver[] = [];
+  private resolverListeners = new Set<() => void>();
+  private resolverVersion = 0;
   private active: MediaService | null = null;
   private unlisten: (() => void) | null = null;
   /** Bumped on every play, so a slow lookup for an older one never starts playing. */
@@ -190,19 +194,35 @@ export class PlaybackCoordinator {
     this.store = store;
   }
 
+  subscribeResolvers = (listener: () => void): (() => void) => {
+    this.resolverListeners.add(listener);
+    return () => { this.resolverListeners.delete(listener); };
+  };
+
+  getResolverVersion = (): number => this.resolverVersion;
+
+  private resolversChanged() {
+    this.resolverVersion++;
+    for (const listener of [...this.resolverListeners]) listener();
+  }
+
   /** Adds a way to turn URIs into requests (the host's entities); returns its removal. */
   addRequestResolver(resolver: RequestResolver): () => void {
     this.resolvers.push(resolver);
+    this.resolversChanged();
     return () => {
       this.resolvers = this.resolvers.filter((r) => r !== resolver);
+      this.resolversChanged();
     };
   }
 
   /** Adds a way to find entities related to a URI; returns its removal. */
   addRelatedUriResolver(resolver: RelatedUriResolver): () => void {
     this.relatedResolvers.push(resolver);
+    this.resolversChanged();
     return () => {
       this.relatedResolvers = this.relatedResolvers.filter((r) => r !== resolver);
+      this.resolversChanged();
     };
   }
 
@@ -233,12 +253,11 @@ export class PlaybackCoordinator {
 
   /** The request for `uri`: by identity, directly, through a host resolver, or via its relations. */
   async requestFor(uri: string, title?: string): Promise<PlayRequest | null> {
-    return this.requestForRelated(uri, title, new Set());
+    return this.findRelated(uri, (related) => this.requestForDirect(typeof related === "string" ? related : related.uri, typeof related === "string" ? (related === uri ? title : undefined) : related.title));
   }
 
-  private async requestForRelated(uri: string, title: string | undefined, visited: Set<string>): Promise<PlayRequest | null> {
-    if (visited.has(uri)) return null;
-    visited.add(uri);
+  /** The request for this URI alone, without following relations. */
+  async requestForDirect(uri: string, title?: string): Promise<PlayRequest | null> {
     const musik = musikPlayRequest(uri);
     if (musik) return title && !musik.title ? { ...musik, title } : musik;
     if (this.directServiceFor(uri)) return { uri, title: title ?? "" };
@@ -250,20 +269,33 @@ export class PlaybackCoordinator {
         // The next resolver may know it.
       }
     }
-    for (const resolveRelated of this.relatedResolvers) {
-      let related: string[];
-      try {
-        related = await resolveRelated(uri);
-      } catch {
-        continue;
-      }
-      for (const relatedUri of related) {
-        if (!relatedUri || visited.has(relatedUri)) continue;
-        const request = await this.requestForRelated(relatedUri, undefined, visited);
-        if (request) return request;
-      }
-    }
     return null;
+  }
+
+  /** Finds the first matching item in the relation graph, including the starting item. */
+  async findRelated<T>(target: RelatedPlayable, resolve: (target: RelatedPlayable) => Promise<T | null> | T | null): Promise<T | null> {
+    const visited = new Set<string>();
+    const visit = async (item: RelatedPlayable): Promise<T | null> => {
+      const uri = typeof item === "string" ? item : item.uri;
+      if (!uri || visited.has(uri)) return null;
+      visited.add(uri);
+      const found = await resolve(item);
+      if (found != null) return found;
+      for (const resolveRelated of this.relatedResolvers) {
+        let related: RelatedPlayable[];
+        try {
+          related = await resolveRelated(uri);
+        } catch {
+          continue;
+        }
+        for (const relatedItem of related) {
+          const result = await visit(relatedItem);
+          if (result != null) return result;
+        }
+      }
+      return null;
+    };
+    return visit(target);
   }
 
   /** Asks every music service for candidates (Bungalow's gatherMatches), in service order. */
