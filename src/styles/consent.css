@@ -129,3 +129,25 @@
     min-width: 0;
   }
 }
+
+.consent-banner__services {
+  font-size: 0.875rem;
+  margin-top: var(--bungalow-space-2);
+}
+
+.consent-banner__services summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.consent-banner__services ul {
+  color: var(--bungalow-color-muted);
+  margin: var(--bungalow-space-2) 0 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding-left: var(--bungalow-space-4);
+}
+
+.consent-banner__services li + li {
+  margin-top: var(--bungalow-space-1);
+}

@@ -13,6 +13,7 @@ import {
   type PolicyLocale,
 } from "../models";
 import { policyLocale, useInAppLink } from "./links";
+import { useCountryName } from "./countries";
 
 /**
  * The privacy policy in the user's language (Swedish or English): a table of contents, then each
@@ -78,21 +79,6 @@ export function PrivacyPolicy({ cookiesPath = "/cookies" }: { cookiesPath?: stri
       ))}
     </article>
   );
-}
-
-/** "Sweden", "USA", "EU" in the user's language. */
-function useCountryName() {
-  const { t, intlLocale } = useI18n();
-  return (code: string) => {
-    const key = `privacy.location.${code}` as Parameters<typeof t>[0];
-    const label = t(key);
-    if (label !== key) return label;
-    try {
-      return new Intl.DisplayNames([intlLocale], { type: "region" }).of(code) ?? code;
-    } catch {
-      return code;
-    }
-  };
 }
 
 const BASIS_KEYS = {
