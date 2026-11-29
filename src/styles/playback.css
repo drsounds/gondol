@@ -172,10 +172,44 @@
 .service-dock__artist { font-size: 0.75rem; color: var(--bungalow-color-muted-foreground); }
 @media (max-width: 63.99rem) { .sidebar-bottom { display: none; } }
 
-/* ---- service surfaces: mounted once, laid over the dock's or the stage's slot --------------- */
-/* No position or z-index here: each surface sets its own z-index (over the dock or over Now playing). */
-.service-surfaces { pointer-events: none; }
-.service-surface { position: fixed; overflow: hidden; border-radius: 8px; background: #000; pointer-events: auto; }
+/* ---- players' components: one element each, moved (or laid) over their place by the player host */
+/* The parking layer: where a component without a place keeps playing, out of sight. */
+/* No position or z-index: overlay players set their own z-index (over the dock or Now playing). */
+.player-parking { pointer-events: none; }
+.player-parking > .player-surface:not([data-place]),
+.player-parking > .player-surface[data-place="hidden"] { position: fixed; left: 0; top: 0; width: 320px; height: 180px; visibility: hidden; pointer-events: none; }
+.player-surface { width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.player-surface[data-place="dock"],
+.player-surface[data-place="stage"] { border-radius: 8px; background: #000; }
+/* A page's slot is as big as what plays in it; the stage and the dock size their own. */
+.player-slot { position: relative; width: 100%; }
+.player-slot > .player-surface { height: auto; }
+.player-slot--idle { aspect-ratio: var(--stage-ratio, 16 / 9); }
+.player-slot__cue {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: #000 center / cover no-repeat;
+  color: #fff;
+  cursor: pointer;
+}
+.player-slot__play {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, #000 55%, transparent);
+  font-size: 1.25rem;
+}
+
+/* The music player's component: every service's surface, the active one visible. */
+.service-surfaces { position: relative; width: 100%; height: 100%; }
+.service-surface { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; background: #000; }
 .service-surface iframe,
 .service-surface__frame { display: block; width: 100%; height: 100%; border: 0; }
 .service-surface:not([data-active]) { visibility: hidden; pointer-events: none; }
@@ -262,3 +296,29 @@
 /* ---- playlists: the playing row ---------------------------------------------------------- */
 .playlist-row--playing .library-row__label,
 .playlist-row--playing .entity-row__number { color: var(--bungalow-color-primary); }
+
+/* ---- switching the bar between players with something loaded ------------------------------ */
+.player-switcher { display: flex; gap: 0.25rem; min-width: 0; }
+.player-switcher__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 14rem;
+  min-width: 0;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--bungalow-color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bungalow-color-foreground);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.player-switcher__chip:hover { background: color-mix(in srgb, var(--bungalow-color-foreground) 8%, transparent); }
+.player-switcher__dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--bungalow-color-muted-foreground); }
+.player-switcher__chip[data-playing] .player-switcher__dot { background: var(--bungalow-color-primary); }
+.player-switcher__name { flex: none; font-weight: 600; }
+.player-switcher__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bungalow-color-muted-foreground); }
+@media (max-width: 63.99rem) {
+  .player-switcher__title { display: none; }
+}

@@ -46,5 +46,11 @@
       "art": { "iconName": "user", "hue": 330 },
       "source": { "table": "external_service_accounts", "columns": "id, name, service_id", "label": "name" }
     }
-  }
+  },
+  "players": [
+    { "id": "music", "name": { "en": "Music", "sv": "Musik" }, "iconName": "disc", "exclusive": true, "surface": "overlay" }
+  ],
+  "playables": [
+    { "player": "music", "schemes": ["musik:"] }
+  ]
 }

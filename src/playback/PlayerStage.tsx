@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useResolutions } from "../apps/contributions";
+import { IDLE_PLAYER_STATE, isPlayingState, type LoadOptions, type Player, type PlayerState, type PlayItem } from "./player";
+import { playablesHook, playersHook } from "./playables";
+import { playerHost, type PlayerHostSnapshot } from "./playerHost";
+
+/**
+ * The React side of the player host: keeping it in sync with the apps that are on, the stage that
+ * renders every player's component (once, into the element the host moves around), slots for the
+ * places (`PlayerSlot` on a page, `usePlayerSlot` for the stage and the dock) and hooks.
+ */
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** The host's snapshot (active player, Now playing, places). */
+export function usePlayerHost(): PlayerHostSnapshot {
+  return useSyncExternalStore(playerHost.subscribe, playerHost.getSnapshot, playerHost.getSnapshot);
+}
+
+const noop = () => () => {};
+
+/** A player's state, re-rendering on every change (position ticks too). */
+export function usePlayerState(player: Player | null | undefined): PlayerState {
+  return useSyncExternalStore(player?.subscribe ?? noop, player?.getState ?? (() => IDLE_PLAYER_STATE), () => IDLE_PLAYER_STATE);
+}
+
+/** The player the bar shows (the active one, else one with an idle item), and its state. */
+export function useShownPlayer(): { player: Player | undefined; state: PlayerState; snapshot: PlayerHostSnapshot } {
+  const snapshot = usePlayerHost();
+  const player = playerHost.get(snapshot.shownId);
+  const state = usePlayerState(player);
+  return { player, state, snapshot };
+}
+
+/** Whether Now playing is open. */
+export function useNowPlayingOpen(): boolean {
+  return useSyncExternalStore(playerHost.subscribe, () => playerHost.getSnapshot().nowPlayingOpen, () => false);
+}
+
+/** Keeps the host's players and playable declarations those of the apps that are on (once, in a provider). */
+export function PlayerHostSync({ children }: { children?: ReactNode }) {
+  const players = useResolutions(playersHook);
+  const playables = useResolutions(playablesHook);
+  useIsomorphicLayoutEffect(() => {
+    playerHost.sync(
+      players.map((answer) => answer.value),
+      playables.map((answer) => answer.value),
+    );
+  }, [players, playables]);
+  return <>{children}</>;
+}
+
+/**
+ * Every player's component, each rendered once into the element the host keeps for it (a portal,
+ * so React keeps it mounted wherever the element is), and the parking layer where components
+ * without a place keep playing out of sight. Render it once (the player app's overlay widget).
+ */
+export function PlayerStage() {
+  const snapshot = usePlayerHost();
+  const parking = useCallback((element: HTMLDivElement | null) => playerHost.setParking(element), []);
+  const players = playerHost.all().filter((player) => player.Component && player.surface !== "none");
+  return (
+    <div ref={parking} className="player-parking" aria-hidden="true" data-version={snapshot.version}>
+      {players.map((player) => (
+        <PlayerPortal key={player.id} player={player} />
+      ))}
+    </div>
+  );
+}
+
+function PlayerPortal({ player }: { player: Player }) {
+  const state = usePlayerState(player);
+  usePlayerHost();
+  const element = playerHost.elementFor(player);
+  const Component = player.Component;
+  if (!element || !Component) return null;
+  return createPortal(<Component player={player} state={state} place={playerHost.placeOf(player.id)} />, element);
+}
+
+/** A ref for the stage in Now playing or the dock in the menu (optionally for one player only). */
+export function usePlayerSlot(place: "stage" | "dock", playerId?: string | null) {
+  const remove = useRef<(() => void) | null>(null);
+  return useCallback(
+    (element: HTMLElement | null) => {
+      remove.current?.();
+      remove.current = element ? playerHost.addSlot(place, element, { playerId }) : null;
+    },
+    [place, playerId],
+  );
+}
+
+export interface PlayerSlotProps {
+  /** What plays here (the page's entity, with what the player needs to play it). */
+  item: PlayItem;
+  /** Start playing on arrival (the page was opened to watch). */
+  autoPlay?: boolean;
+  startMs?: number;
+  /**
+   * Shown while another item plays on this player: its poster and a play button by default.
+   * While the player is free, the item is cued instead (loaded, not playing), so the page shows
+   * the real player, ready.
+   */
+  fallback?: (play: () => void) => ReactNode;
+  className?: string;
+  style?: CSSProperties;
+  /** Overrides the player found through the playable declarations. */
+  player?: string;
+}
+
+/**
+ * A player on a page. The player's component is shown here while the player has this item loaded;
+ * leaving the page hands it to Now playing, the dock or the parking layer without stopping it, and
+ * coming back to the page brings it back.
+ */
+export function PlayerSlot({ item, autoPlay = false, startMs, fallback, className, style, player: playerId }: PlayerSlotProps) {
+  usePlayerHost();
+  const player = playerId ? playerHost.get(playerId) : playerHost.playerFor(item.uri, item);
+  const state = usePlayerState(player);
+  const loaded = !!player && state.item?.uri === item.uri;
+  const latest = useRef(item);
+  latest.current = item;
+  const busyElsewhere = !!player && !loaded && !!state.item && isPlayingState(state);
+
+  // Arriving: play (autoPlay), or cue when the player is free.
+  const playerKey = player?.id;
+  useEffect(() => {
+    if (!playerKey || loaded) return;
+    if (autoPlay) void playerHost.play(latest.current, { autoPlay: true, startMs, player: playerKey });
+    else if (!busyElsewhere) void playerHost.play(latest.current, { autoPlay: false, startMs, player: playerKey });
+    // Only on arrival (a new item or player), not on every state change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.uri, playerKey, autoPlay]);
+
+  const remove = useRef<(() => void) | null>(null);
+  const uri = item.uri;
+  const mount = useCallback(
+    (element: HTMLDivElement | null) => {
+      remove.current?.();
+      remove.current = element ? playerHost.addSlot("page", element, { uri }) : null;
+    },
+    [uri],
+  );
+
+  const play = () => void playerHost.play(latest.current, { autoPlay: true, startMs, player: playerKey });
+  const classes = ["player-slot", className].filter(Boolean).join(" ");
+  if (loaded && player?.surface !== "none") {
+    return <div ref={mount} className={classes} style={{ "--stage-ratio": state.aspectRatio ?? 16 / 9, ...style } as CSSProperties} data-player={player?.id} />;
+  }
+  return (
+    <div className={`${classes} player-slot--idle`} style={style}>
+      {fallback ? (
+        fallback(play)
+      ) : (
+        <button
+          type="button"
+          className="player-slot__cue"
+          onClick={play}
+          disabled={!player}
+          style={item.imageUrl ? { backgroundImage: `url("${item.imageUrl}")` } : undefined}
+          aria-label={item.title}
+        >
+          <span className="player-slot__play" aria-hidden="true">
+            ▶
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Plays `uri` (or an item) on whichever player plays it. */
+export function playItem(target: string | PlayItem, options?: LoadOptions): Promise<boolean> {
+  return playerHost.play(target, options);
+}

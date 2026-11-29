@@ -2002,6 +2002,124 @@
         "additionalProperties": false
       }
     },
+    "players": {
+      "description": "Players the app brings (code in defineApp's `players`): what plays its entities and files, in the page, the bar, the dock and Now playing.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w.-]*$"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "description": "Text per locale (`en` required, e.g. `sv`).",
+                "type": "object",
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "en"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "iconName": {
+            "description": "A glyph of the bungalow icon font (IconName).",
+            "type": "string",
+            "minLength": 1
+          },
+          "exclusive": {
+            "description": "Whether it pauses (and is paused by) the other exclusive players; default true. A timer isn't exclusive.",
+            "type": "boolean"
+          },
+          "surface": {
+            "description": "How its component goes from the page to Now playing and the dock: `move` (the element is moved; media keep playing), `overlay` (laid over the place; for iframes that must never reload) or `none` (nothing to show). Default `none`.",
+            "type": "string",
+            "enum": [
+              "move",
+              "overlay",
+              "none"
+            ]
+          },
+          "showIdle": {
+            "description": "Whether the bar shows it while nothing plays (a loaded task).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "playables": {
+      "description": "What players play: entity types, media library kinds, URI schemes and web hosts, each to a player (this app's or another's).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "description": "The player's id (this app's `players` entry, or another app's).",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w.-]*$"
+          },
+          "entityTypes": {
+            "description": "Entity types it plays (`episode`).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "mediaKinds": {
+            "description": "Media library kinds it plays (`video`, `audio`).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+            }
+          },
+          "schemes": {
+            "description": "URI prefixes it plays (`musik:`).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9+.-]*:"
+            }
+          },
+          "hosts": {
+            "description": "Web hosts whose links it plays (`youtube.com`).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "order": {
+            "description": "Earlier declarations win (ascending); the default is 0.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "additionalProperties": false
+      }
+    },
     "api": {
       "description": "The app's HTTP API (OpenAPI subset), served by the gondol API gateway.",
       "type": "object",

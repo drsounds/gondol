@@ -33,5 +33,8 @@
       "hosts": ["youtube.com", "youtu.be", "youtube-nocookie.com"],
       "schemes": ["youtube:"]
     }
+  ],
+  "playables": [
+    { "player": "music", "hosts": ["youtube.com", "youtu.be", "youtube-nocookie.com"], "schemes": ["youtube:"] }
   ]
 }

@@ -245,6 +245,42 @@ export const manifestMediaTypeSchema = z
     message: "needs at least one MIME type or extension",
   });
 
+/**
+ * A player the app brings (../playback/player.ts): its code is defineApp's `players` entry of the
+ * same id, a class implementing the Player interface (usually extending BasePlayer).
+ */
+export const manifestPlayerSchema = z
+  .object({
+    id,
+    name: z.union([z.string().min(1), localized]),
+    iconName: iconName.optional(),
+    exclusive: z.boolean().optional().meta({ description: "Whether it pauses (and is paused by) the other exclusive players; default true. A timer isn't exclusive." }),
+    surface: z
+      .enum(["move", "overlay", "none"])
+      .optional()
+      .meta({ description: "How its component goes from the page to Now playing and the dock: `move` (the element is moved; media keep playing), `overlay` (laid over the place; for iframes that must never reload) or `none` (nothing to show). Default `none`." }),
+    showIdle: z.boolean().optional().meta({ description: "Whether the bar shows it while nothing plays (a loaded task)." }),
+  })
+  .strict();
+
+/**
+ * What a player plays (../playback/playables.ts): entities of some types, media library files of
+ * some kinds, URIs with some schemes or links to some hosts. `player` can be another app's.
+ */
+export const manifestPlayableSchema = z
+  .object({
+    player: id.meta({ description: "The player's id (this app's `players` entry, or another app's)." }),
+    entityTypes: z.array(z.string().min(1)).optional().meta({ description: "Entity types it plays (`episode`)." }),
+    mediaKinds: z.array(z.string().regex(MEDIA_KIND_PATTERN)).optional().meta({ description: "Media library kinds it plays (`video`, `audio`)." }),
+    schemes: z.array(z.string().regex(/^[a-z][a-z0-9+.-]*:/, "a URI prefix such as `musik:`")).optional().meta({ description: "URI prefixes it plays (`musik:`)." }),
+    hosts: z.array(z.string().min(1)).optional().meta({ description: "Web hosts whose links it plays (`youtube.com`)." }),
+    order: z.number().optional().meta({ description: "Earlier declarations win (ascending); the default is 0." }),
+  })
+  .strict()
+  .refine((p) => (p.entityTypes?.length ?? 0) + (p.mediaKinds?.length ?? 0) + (p.schemes?.length ?? 0) + (p.hosts?.length ?? 0) > 0, {
+    message: "needs entityTypes, mediaKinds, schemes or hosts",
+  });
+
 /** A service used for privacy reporting, runtime capabilities, or both. */
 export const manifestServiceSchema = z.union([
   z.object({ ...serviceIdentity, ...privacyServiceFields }).strict(),
@@ -287,6 +323,14 @@ export const appManifestSchema = z
       .array(manifestMediaTypeSchema)
       .optional()
       .meta({ description: "Content types the app adds to the host's media library: images, videos, audio and PDFs are the host's; 3D models, subtitles, fonts, … can be an app's." }),
+    players: z
+      .array(manifestPlayerSchema)
+      .optional()
+      .meta({ description: "Players the app brings (code in defineApp's `players`): what plays its entities and files, in the page, the bar, the dock and Now playing." }),
+    playables: z
+      .array(manifestPlayableSchema)
+      .optional()
+      .meta({ description: "What players play: entity types, media library kinds, URI schemes and web hosts, each to a player (this app's or another's)." }),
     api: appApiSchema.optional(),
     functions: appFunctionsSchema.optional(),
     mcp: appMcpSchema.optional(),
@@ -324,6 +368,11 @@ export const appManifestSchema = z
       if (services.has(service.id)) ctx.addIssue({ code: "custom", path: ["services", index, "id"], message: `duplicate service id "${service.id}"` });
       services.add(service.id);
     }
+    const players = new Set<string>();
+    for (const [index, player] of (manifest.players ?? []).entries()) {
+      if (players.has(player.id)) ctx.addIssue({ code: "custom", path: ["players", index, "id"], message: `duplicate player id "${player.id}"` });
+      players.add(player.id);
+    }
     const mediaKinds = new Set<string>();
     for (const [index, type] of (manifest.mediaTypes ?? []).entries()) {
       if (mediaKinds.has(type.kind)) ctx.addIssue({ code: "custom", path: ["mediaTypes", index, "kind"], message: `duplicate media kind "${type.kind}"` });
@@ -353,6 +402,8 @@ export type ManifestEntity = z.infer<typeof manifestEntitySchema>;
 export type ManifestEntitySource = z.infer<typeof manifestEntitySourceSchema>;
 export type ManifestService = z.infer<typeof manifestServiceSchema>;
 export type ManifestMediaTypeEntry = z.infer<typeof manifestMediaTypeSchema>;
+export type ManifestPlayer = z.infer<typeof manifestPlayerSchema>;
+export type ManifestPlayable = z.infer<typeof manifestPlayableSchema>;
 
 /** Validates a manifest.json, throwing an error that names the app and every problem. */
 export function parseManifest(json: unknown): AppManifest {
