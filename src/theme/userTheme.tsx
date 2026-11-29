@@ -177,6 +177,10 @@ export const SHEET_STYLES: SheetStyle[] = ["modal", "page"];
  * foreground colour on the background colour, as tabs used to be ("contrast"; data-active-tab). */
 export type ActiveTabStyle = "accent" | "contrast";
 export const ACTIVE_TAB_STYLES: ActiveTabStyle[] = ["accent", "contrast"];
+/** Where the round play button sits in an entity's toolbar (EntityToolbar): first, before the like
+ * ("start", the default), or last, at the far end ("end"; data-play-button). */
+export type PlayButtonPosition = "start" | "end";
+export const PLAY_BUTTON_POSITIONS: PlayButtonPosition[] = ["start", "end"];
 /** The tint behind page headers (HeroHeader): none, a colour taken from the header's image, or the visitor's own colour. */
 export type HeaderTint = "off" | "image" | "color";
 export const HEADER_TINTS: HeaderTint[] = ["off", "image", "color"];
@@ -212,6 +216,10 @@ export interface ShellSettings {
   activeTab?: ActiveTabStyle;
   /** Lines between the rows of data tables. Unset follows the site's default, else none. */
   tableLines?: boolean;
+  /** A ring around the "⋯" menu buttons of rows and entity toolbars (data-menu-ring). Unset follows the site's default, else none. */
+  menuRing?: boolean;
+  /** Unset follows the site's default, else "start". */
+  playButton?: PlayButtonPosition;
   /** The loading bar along the top while pages load. Off unless set; saving, changing and deleting always show it. */
   loadingBar?: boolean;
   /** Desktop menus fade in, and out like Windows 2000 (shell/menuFade.ts). Unset follows the site's default, else off. */
@@ -637,6 +645,8 @@ function shellAttributesFor(shell: ShellSettings | null | undefined, engine: The
     "data-sheet-style": shell?.sheetStyle === "page" ? "page" : null,
     "data-active-tab": shell?.activeTab === "contrast" ? "contrast" : null,
     "data-table-lines": shell?.tableLines ? "" : null,
+    "data-menu-ring": shell?.menuRing ? "" : null,
+    "data-play-button": shell?.playButton === "end" ? "end" : null,
     "data-menu-fade": shell?.menuFade ? "" : null,
     "data-staggered-entries": shell?.staggeredTransitions ? "" : null,
   };
@@ -922,6 +932,8 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
       sheetStyle: resolveSitePreference(siteLayout, "sheetStyle", own.sheetStyle),
       activeTab: resolveSitePreference(siteLayout, "activeTab", own.activeTab),
       tableLines: resolveSitePreference(siteLayout, "tableLines", own.tableLines),
+      menuRing: resolveSitePreference(siteLayout, "menuRing", own.menuRing),
+      playButton: resolveSitePreference(siteLayout, "playButton", own.playButton),
       loadingBar: resolveSitePreference(siteLayout, "loadingBar", own.loadingBar),
       menuFade: resolveSitePreference(siteLayout, "menuFade", own.menuFade),
       // Before it was a preference this was a theme switch (Appearance › "Animate list entries").

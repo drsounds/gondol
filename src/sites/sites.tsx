@@ -10,7 +10,7 @@ import type { EntityHeaderTypes, HeaderLayout, HeaderSubjects } from "../entitie
 import { featureCapability, getInternalApp, getInternalApps } from "../apps/registry";
 import type { AppFeature, InternalAppBundle } from "../apps/types";
 import type { SavedIconStyle } from "../theme/savedIcon";
-import type { ActiveTabStyle, DesktopLayout, HeaderTint, LayoutStyle, MenuStyle, PlayerVisibility, SheetStyle, ThemeEngine, UserTheme } from "../theme/userTheme";
+import type { ActiveTabStyle, DesktopLayout, HeaderTint, LayoutStyle, MenuStyle, PlayButtonPosition, PlayerVisibility, SheetStyle, ThemeEngine, UserTheme } from "../theme/userTheme";
 import { isSitePreferenceLocked, sitePreferenceValue, type SitePreference } from "./preferences";
 import { setSiteDeveloperMode } from "../shell/developerMode";
 import type { Theme } from "../theme/theme";
@@ -66,6 +66,10 @@ export interface SiteLayout {
   activeTab?: ActiveTabStyle;
   /** Lines between the rows of data tables. */
   tableLines?: boolean;
+  /** A ring around the "⋯" menu buttons of rows and entity toolbars. */
+  menuRing?: boolean;
+  /** Where the play button sits in an entity's toolbar (PlayButtonPosition). */
+  playButton?: PlayButtonPosition;
   /** The loading bar along the top for page loads (writes always show it). */
   loadingBar?: boolean;
   /** Desktop menus fade in, and out like Windows 2000. */
