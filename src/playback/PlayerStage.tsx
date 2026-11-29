@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useResolutions } from "../apps/contributions";
 import { resolveEntityUri } from "../entities/uri";
@@ -185,6 +185,23 @@ export function PlayerSlot({ item, autoPlay = false, startMs, fallback, classNam
 /** Plays `uri` (or an item) on whichever player plays it. */
 export function playItem(target: string | PlayItem, options?: LoadOptions): Promise<boolean> {
   return playerHost.play(target, options);
+}
+
+/** Whether an entity has a player or can be resolved to a music request. */
+export function useEntityPlayable(uri: string | undefined, enabled = true): boolean {
+  const snapshot = usePlayerHost();
+  const direct = !!(enabled && uri && playerHost.canPlay(uri));
+  const [resolved, setResolved] = useState<{ uri: string; playable: boolean } | null>(null);
+  useEffect(() => {
+    if (!enabled || !uri || direct) return;
+    let cancelled = false;
+    void playback.requestFor(uri).then(
+      (request) => { if (!cancelled) setResolved({ uri, playable: !!request }); },
+      () => { if (!cancelled) setResolved({ uri, playable: false }); },
+    );
+    return () => { cancelled = true; };
+  }, [uri, enabled, direct, snapshot.version]);
+  return direct || !!(enabled && uri && resolved?.uri === uri && resolved.playable);
 }
 
 /** Plays an entity, falling back to music-service request resolvers for related entities. */

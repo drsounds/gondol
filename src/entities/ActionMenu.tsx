@@ -15,6 +15,7 @@ import { useEntityLifecycle } from "./lifecycle";
 import { showToast } from "../shell/clipboard";
 import { actionCapability, useSiteOffers, type Capability } from "../sites/capabilities";
 import { useBackDismiss } from "../shell/backDismiss";
+import { playEntity, useEntityPlayable } from "../playback/PlayerStage";
 
 /**
  * One menu item. `roles`/`aspects` say which sites offer it (sites/capabilities.ts); untagged items
@@ -105,6 +106,8 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<OpenState>(null);
+  const hasPlayAction = actions.some((action) => action.key === "play");
+  const playable = useEntityPlayable(uri, !!open && !hasPlayAction);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   // How the trigger was last pressed: a tap on a touch screen opens the sheet instead of the dropdown.
   const triggerPointerRef = useRef<string | null>(null);
@@ -151,12 +154,16 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
     : [];
   const offers = useSiteOffers();
   // Destructive items stay last, just before the automatic "Share".
+  const playActions = actions.filter((a) => a.key === "play");
+  const otherActions = actions.filter((a) => a.key !== "play");
   const allItems: MenuAction[] = uri
     ? [
-        ...actions.filter((a) => a.tone !== "danger"),
+        ...(playable ? [{ key: "play", label: t("playback.play"), onSelect: () => void playEntity({ uri, title: name }) }] : []),
+        ...playActions,
+        ...otherActions.filter((a) => a.tone !== "danger"),
         ...collectionActions,
         ...lifecycleActions,
-        ...actions.filter((a) => a.tone === "danger"),
+        ...otherActions.filter((a) => a.tone === "danger"),
         {
           key: "share",
           aspects: ["share"],
@@ -165,7 +172,7 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
           onSelect: () => setShareOpen(true),
         },
       ]
-    : actions;
+    : [...playActions, ...otherActions];
   // What the site served here doesn't offer (its roles and aspects) is left out.
   const items = allItems.filter((item) => offers(actionCapability(item)));
 
@@ -463,7 +470,8 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
           // Take the sheet's history entry off first, so an item that navigates isn't undone by it.
           const released = backDismiss.release();
           close(true);
-          void released.then(() => item.onSelect());
+          if (item.key === "play") item.onSelect();
+          else void released.then(() => item.onSelect());
           return;
         }
         close(true);

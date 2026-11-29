@@ -42,6 +42,7 @@ export function EntityRow({ name, meta, uri, art, number, openable = true, onOpe
   const parsed = uri ? parseEntityUri(uri) : null;
   const play = onPlay ?? (uri ? () => playEntity({ uri, title: name }) : undefined);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerType = useRef<string | null>(null);
   useEffect(
     () => () => {
       if (clickTimer.current) clearTimeout(clickTimer.current);
@@ -53,19 +54,20 @@ export function EntityRow({ name, meta, uri, art, number, openable = true, onOpe
       onOpen?.();
       return;
     }
-    void Promise.resolve()
-      .then(play)
-      .then((played) => {
+    try {
+      void Promise.resolve(play()).then((played) => {
         if (!played) onOpen?.();
-      })
-      .catch(() => onOpen?.());
+      }).catch(() => onOpen?.());
+    } catch {
+      onOpen?.();
+    }
   };
   const onMainClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (!play || event.detail === 0) {
       onOpen?.();
       return;
     }
-    if (typeof window !== "undefined" && window.matchMedia("(hover: none) and (pointer: coarse)").matches) {
+    if (pointerType.current === "touch" || (typeof window !== "undefined" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches)) {
       playOrOpen();
       return;
     }
@@ -88,7 +90,8 @@ export function EntityRow({ name, meta, uri, art, number, openable = true, onOpe
       <button
         type="button"
         className="library-row__main"
-        disabled={!openable}
+        disabled={!openable && !play}
+        onPointerDown={(event) => { pointerType.current = event.pointerType; }}
         onClick={onMainClick}
         onDoubleClick={onMainDoubleClick}
         title={hint}

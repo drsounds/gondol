@@ -1020,9 +1020,9 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               />
             }
             actions={
-              readOnly
-                ? []
-                : [
+              [
+                { key: "play", label: t("playback.play"), disabled: items.length === 0, onSelect: () => void playFrom() },
+                ...(readOnly ? [] : [
                     { key: "edit", label: t("actions.edit"), onSelect: () => go(`/playlists/${entityKey(playlist)}/edit`) },
                     { key: "add-item", label: t("playlists.addItem"), onSelect: itemModal.openNew },
                     {
@@ -1037,7 +1037,8 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
                       disabled: !history.canRedo,
                       onSelect: () => void travel("redo"),
                     },
-                  ]
+                  ]),
+              ]
             }
           />
           {playlist.description?.trim() ? <EntityDescription>{playlist.description.trim()}</EntityDescription> : null}
@@ -1068,7 +1069,7 @@ function PlaylistDetail({ playlistKey, onOpenUri }: { playlistKey: string; onOpe
               const many = acting.length > 1;
               const musik = isMusikItem(uri);
               const actions: MenuAction[] = [
-                { key: "play", label: t("playback.play"), onSelect: () => void playOrOpen(item) },
+                { key: "play", label: t("playback.play"), onSelect: () => void playFrom(item) },
                 { key: "play-next", label: t("playlists.playNext"), onSelect: () => void queueItems(acting, true) },
                 { key: "queue", label: t("playlists.addToQueue"), onSelect: () => void queueItems(acting, false) },
                 ...(openable && !musik ? [{ key: "open", label: link ? t("playlists.openLink") : t("actions.open"), onSelect: () => openItem(item) }] : []),
@@ -1292,7 +1293,7 @@ function EntityItemRow(props: ItemRowProps & { name: string; openable: boolean }
 
 /** A web link in a playlist: its own title, else the page's Open Graph title, else the URL. */
 function LinkItemRow(props: ItemRowProps) {
-  const { item, index, draggable, onOpen, actions, added } = props;
+  const { item, index, draggable, onOpen, onPlay, actions, added } = props;
   const { t } = useI18n();
   const preview = useLinkPreview(item.uri).data;
   const host = hostOf(item.uri);
@@ -1326,6 +1327,7 @@ function LinkItemRow(props: ItemRowProps) {
         )
       }
       onOpen={onOpen}
+      onPlay={onPlay}
       actions={actions}
     />
   );
@@ -1333,7 +1335,7 @@ function LinkItemRow(props: ItemRowProps) {
 
 /** A musik: item (a recording by ISRC or by title and artist, …): plays through the music services. */
 function MusikItemRow(props: ItemRowProps) {
-  const { item, index, draggable, onOpen, actions, added } = props;
+  const { item, index, draggable, onOpen, onPlay, actions, added } = props;
   const { t } = useI18n();
   const parsed = parseMusikUri(item.uri);
   const name = item.title ?? musikLabel(item.uri) ?? item.uri;
@@ -1357,6 +1359,7 @@ function MusikItemRow(props: ItemRowProps) {
         </span>
       }
       onOpen={onOpen}
+      onPlay={onPlay}
       actions={actions}
     />
   );

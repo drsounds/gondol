@@ -169,6 +169,10 @@ export class YouTubeService extends BaseMediaService implements MusicService, Au
               },
               onStateChange: (event: { data: number }) => this.onPlayerState(event.data),
               onError: (event: { data: number }) => this.onPlayerError(event.data),
+              onAutoplayBlocked: () => {
+                this.wantPlaying = false;
+                this.setState("paused");
+              },
             },
           });
         }),

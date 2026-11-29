@@ -7,6 +7,7 @@ import { entityExtensions } from "./extensions";
 import { ShareButton } from "./ShareSheet";
 import type { ResolvedEntityHeader } from "./entityHeaderSettings";
 import { useEntityHeaderSettings } from "./useEntityHeaderSettings";
+import { playEntity, useEntityPlayable } from "../playback/PlayerStage";
 
 /**
  * The header at the top of an entity's own page, the same on every type (the generic entity view,
@@ -96,9 +97,10 @@ export function EntityToolbar({
 }) {
   const { t } = useI18n();
   const like = entityExtensions().useLike(uri, name);
+  const playable = useEntityPlayable(uri, primary == null);
   return (
     <div className="entity-view__actions">
-      {primary}
+      {primary ?? (playable ? <EntityPlayButton label={t("playback.play")} onClick={() => void playEntity({ uri, title: name })} /> : null)}
       {like ? (
         <button
           type="button"
