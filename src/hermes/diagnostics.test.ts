@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { clearDiagnostics, diagnosticEntries, onDiagnostics, recordDiagnostic } from "./diagnostics";
+import { createSupabaseFetch } from "../supabase/fetch";
 
 const originalDocument = globalThis.document;
 let enabled = false;
@@ -40,5 +41,17 @@ describe("communication diagnostics", () => {
     enabled = true;
     recordDiagnostic({ ...entry, target: "secret" });
     expect(diagnosticEntries()[0].target).toBe("[invalid URI]");
+  });
+
+  test("does not report underlying Supabase requests", async () => {
+    enabled = true;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => Promise.resolve(new Response(null, { status: 204 }))) as typeof fetch;
+    try {
+      await createSupabaseFetch("key")("https://example.test/rest/v1/items");
+      expect(diagnosticEntries()).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
