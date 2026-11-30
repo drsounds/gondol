@@ -2,8 +2,8 @@
 
 `gondol/hermes` is one request/response API over every app's entities and server functions,
 addressed by `hm://` URIs, after the Hermes protocol Spotify's clients speak to their backend. Besides
-HTTP's verbs it has **SUB** (listen to a URI) and **PUB** (send a message to everyone listening).
-Bodies are JSON.
+HTTP's verbs it has **SUB** (listen to a URI), **PUB** (send a message to everyone listening),
+and server-originated **NOTIFY** messages for changes. Bodies are JSON.
 
 | Method | URI | Does |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Bodies are JSON.
 | GET / POST | `hm://<app>/<function>` | run one of the app's manifest `functions` (input: the query, or the body) |
 | SUB | any of the above, or `hm://<app>/<any/path>` | PUBs to the URI; for an app, a type or a row, also every change to its rows |
 | PUB | the same | a message to the URI's listeners (202) |
+| NOTIFY | a subscribed app, type or row | server push for a Realtime entity change; not a client request |
 
 - `<app>` is the app's id or slug. `<entity>` is one of the app's entity types (its manifest
   `entities`, its features' `entityTypes`, or a type whose pages are the app's), written as the type
@@ -69,7 +70,8 @@ A SUB response streams until its body is cancelled or the request's signal abort
   reach listeners in the same page.
 - Entity changes come from the audit trail: one channel per user on its `event_log` inserts (the
   host adds `event_log` to the `supabase_realtime` publication). A SUB on an app hears its entity
-  types, on a type its rows, on a row that row. Each message's `source` is `"entity"` and its body a
+  types, on a type its rows, on a row that row. Each message's `method` is `"NOTIFY"`, its `source`
+  is `"entity"`, and its body is a JSON delta, not Protobuf or a revision number:
   `HermesEntityEvent` (`event` created/updated/deleted/linked/unlinked, `entity` URI, `attribute`,
   `value`, `oldValue`, `actorUri`, …): one per changed field, as the audit trail logs them.
 
