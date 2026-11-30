@@ -43,13 +43,15 @@ describe("communication diagnostics", () => {
     expect(diagnosticEntries()[0].target).toBe("[invalid URI]");
   });
 
-  test("does not report underlying Supabase requests", async () => {
+  test("reports Supabase requests as hm:// traffic without query parameters", async () => {
     enabled = true;
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (() => Promise.resolve(new Response(null, { status: 204 }))) as typeof fetch;
     try {
-      await createSupabaseFetch("key")("https://example.test/rest/v1/items");
-      expect(diagnosticEntries()).toEqual([]);
+      await createSupabaseFetch("key")("https://example.test/rest/v1/items?select=secret");
+      expect(diagnosticEntries()).toMatchObject([
+        { transport: "Supabase", method: "GET", target: "hm://supabase/rest/v1/items", status: 204 },
+      ]);
     } finally {
       globalThis.fetch = originalFetch;
     }

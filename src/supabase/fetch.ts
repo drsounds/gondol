@@ -1,4 +1,5 @@
 import { trackWrite } from "../navigation/writeActivity";
+import { recordDiagnostic } from "../hermes/diagnostics";
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
@@ -6,7 +7,7 @@ function isNewSupabaseApiKey(value: string): boolean {
 
 /** A fetch that sends `supabaseKey` as the apikey header (new opaque API keys are not bearer JWTs). */
 export function createSupabaseFetch(supabaseKey: string): typeof fetch {
-  return (input, init) => {
+  return async (input, init) => {
     const headers = new Headers(
       typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
     );
@@ -23,9 +24,29 @@ export function createSupabaseFetch(supabaseKey: string): typeof fetch {
     headers.set("apikey", supabaseKey);
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
-    // Writes show the loading bar (navigation/writeActivity.ts).
-    const request = fetch(input, { ...init, headers });
-    return trackWrite(method, url, request);
+    const start = performance.now();
+    let status: number | null = null;
+    try {
+      // Writes show the loading bar (navigation/writeActivity.ts).
+      const response = await trackWrite(method, url, fetch(input, { ...init, headers }));
+      status = response.status;
+      return response;
+    } finally {
+      let target = "hm://supabase/[invalid URI]";
+      try {
+        target = `hm://supabase${new URL(url).pathname}`;
+      } catch {
+        // Do not retain arbitrary request input.
+      }
+      recordDiagnostic({
+        time: new Date().toISOString(),
+        transport: "Supabase",
+        method: method.toUpperCase(),
+        target,
+        status,
+        duration: performance.now() - start,
+      });
+    }
   };
 }
 
