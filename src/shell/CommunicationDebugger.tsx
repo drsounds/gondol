@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mcpRequest } from "../api/client";
+import { Button } from "../design-system/bungalow-79d923";
 import { lookupEntity, isKnownEntityType } from "../entities/lookup";
+import { EntitySheet } from "../entities/EntitySheet";
 import { diagnosticEntries, clearDiagnostics, onDiagnostics } from "../hermes/diagnostics";
 import { hermesRequest, subscribeHermes } from "../hermes/hermes";
 import { supabase } from "../supabase/client";
@@ -97,54 +99,85 @@ function DebuggerPanel() {
 
   const maxDuration = Math.max(1, ...entries.map((entry) => entry.duration));
   return (
-    <details style={{ position: "fixed", right: 12, bottom: 12, zIndex: 10000, background: "Canvas", color: "CanvasText", border: "1px solid", padding: 8, maxWidth: "min(95vw, 680px)", maxHeight: "85vh", overflow: "auto" }}>
-      <summary>Communication debugger</summary>
-      <p>Local diagnostics may contain sensitive paths and results. Requests can change or delete data.</p>
-      <p><a href="https://drsounds.github.io/gondol/hermes/" target="_blank" rel="noreferrer">Hermes docs</a>{" · "}<a href="https://drsounds.github.io/gondol/guide/functions" target="_blank" rel="noreferrer">Entity and MCP docs</a>{" · "}<a href="https://drsounds.github.io/gondol/guide/api" target="_blank" rel="noreferrer">REST docs</a></p>
-      <button type="button" onClick={() => setTab("Hermes")}>Hermes</button>{" "}
-      <button type="button" onClick={() => setTab("Entity")}>Entity server</button>
+    <div className="communication-debugger__panel">
+      <p className="communication-debugger__notice">Local diagnostics may contain sensitive paths and results. Requests can change or delete data.</p>
+      <nav className="communication-debugger__links" aria-label="Debugger documentation">
+        <a href="https://drsounds.github.io/gondol/hermes/" target="_blank" rel="noreferrer">Hermes docs</a>
+        <a href="https://drsounds.github.io/gondol/guide/functions" target="_blank" rel="noreferrer">Entity and MCP docs</a>
+        <a href="https://drsounds.github.io/gondol/guide/api" target="_blank" rel="noreferrer">REST docs</a>
+      </nav>
+      <div className="communication-debugger__tabs" role="group" aria-label="Debugger tools">
+        <Button type="button" variant={tab === "Hermes" ? "solid" : "outline"} size="sm" aria-pressed={tab === "Hermes"} onClick={() => setTab("Hermes")}>Hermes</Button>
+        <Button type="button" variant={tab === "Entity" ? "solid" : "outline"} size="sm" aria-pressed={tab === "Entity"} onClick={() => setTab("Entity")}>Entity server</Button>
+      </div>
       {tab === "Hermes" ? (
-        <form onSubmit={sendHermes}>
-          <label>Method <select value={method} onChange={(e) => setMethod(e.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE", "PUB", "SUB"].map((item) => <option key={item}>{item}</option>)}</select></label>{" "}
-          <label>URI <input value={uri} onChange={(e) => setUri(e.target.value)} /></label>{" "}
-          <label>Query <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="limit=10" /></label>
-          <label>Headers (JSON) <textarea value={headers} onChange={(e) => setHeaders(e.target.value)} /></label>
-          <label>Payload <textarea value={payload} onChange={(e) => setPayload(e.target.value)} /></label>
-          <button disabled={busy}>Send</button>{" "}
-          <button type="button" onClick={() => { subscription.current++; stop.current?.(); stop.current = null; }}>Stop subscription</button>
+        <form className="communication-debugger__form" onSubmit={sendHermes}>
+          <label className="communication-debugger__field">Method <select className="bungalow-select" value={method} onChange={(e) => setMethod(e.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE", "PUB", "SUB"].map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label className="communication-debugger__field">URI <input className="bungalow-input" value={uri} onChange={(e) => setUri(e.target.value)} /></label>
+          <label className="communication-debugger__field">Query <input className="bungalow-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="limit=10" /></label>
+          <label className="communication-debugger__field">Headers (JSON) <textarea className="bungalow-input" value={headers} onChange={(e) => setHeaders(e.target.value)} /></label>
+          <label className="communication-debugger__field">Payload <textarea className="bungalow-input" value={payload} onChange={(e) => setPayload(e.target.value)} /></label>
+          <div className="communication-debugger__actions">
+            <Button type="submit" disabled={busy}>Send</Button>
+            <Button type="button" variant="outline" onClick={() => { subscription.current++; stop.current?.(); stop.current = null; }}>Stop subscription</Button>
+          </div>
         </form>
       ) : (
-        <form onSubmit={sendEntity}>
-          <label>Service <select value={service} onChange={(e) => setService(e.target.value)}><option value="lookup">Lookup</option><option value="mcp">MCP</option><option value="graphql">GraphQL</option><option value="rest">REST gateway</option></select></label>{" "}
-          {service !== "graphql" && <label>{service === "lookup" ? "Entity type" : service === "mcp" ? "App ID (optional)" : "Gateway path"} <input value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
-          {service !== "rest" && <label>{service === "lookup" ? "Key" : service === "mcp" ? "MCP method" : "GraphQL query"} <textarea value={command} onChange={(e) => setCommand(e.target.value)} /></label>}
-          {service === "rest" && <><label>Method <select value={method} onChange={(e) => setMethod(e.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Headers (JSON, including OAuth token) <textarea value={headers} onChange={(e) => setHeaders(e.target.value)} /></label></>}
-          {service !== "lookup" && <label>{service === "graphql" ? "Variables" : service === "mcp" ? "Parameters" : "Body"} (JSON object) <textarea value={input} onChange={(e) => setInput(e.target.value)} /></label>}
-          <button disabled={busy}>Run</button>
+        <form className="communication-debugger__form" onSubmit={sendEntity}>
+          <label className="communication-debugger__field">Service <select className="bungalow-select" value={service} onChange={(e) => setService(e.target.value)}><option value="lookup">Lookup</option><option value="mcp">MCP</option><option value="graphql">GraphQL</option><option value="rest">REST gateway</option></select></label>
+          {service !== "graphql" && <label className="communication-debugger__field">{service === "lookup" ? "Entity type" : service === "mcp" ? "App ID (optional)" : "Gateway path"} <input className="bungalow-input" value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
+          {service !== "rest" && <label className="communication-debugger__field">{service === "lookup" ? "Key" : service === "mcp" ? "MCP method" : "GraphQL query"} <textarea className="bungalow-input" value={command} onChange={(e) => setCommand(e.target.value)} /></label>}
+          {service === "rest" && <><label className="communication-debugger__field">Method <select className="bungalow-select" value={method} onChange={(e) => setMethod(e.target.value)}>{["GET", "POST", "PUT", "PATCH", "DELETE"].map((item) => <option key={item}>{item}</option>)}</select></label><label className="communication-debugger__field">Headers (JSON, including OAuth token) <textarea className="bungalow-input" value={headers} onChange={(e) => setHeaders(e.target.value)} /></label></>}
+          {service !== "lookup" && <label className="communication-debugger__field">{service === "graphql" ? "Variables" : service === "mcp" ? "Parameters" : "Body"} (JSON object) <textarea className="bungalow-input" value={input} onChange={(e) => setInput(e.target.value)} /></label>}
+          <div className="communication-debugger__actions"><Button type="submit" disabled={busy}>Run</Button></div>
         </form>
       )}
-      <pre style={{ maxHeight: 180, overflow: "auto", whiteSpace: "pre-wrap" }}>{result}</pre>
-      <h3>Traffic and latency</h3>
-      <button type="button" onClick={clearDiagnostics}>Clear</button>
-      <div style={{ maxHeight: 200, overflow: "auto" }}>
-        {entries.slice().reverse().map((entry, index) => <div key={`${entry.time}-${index}`}><small>{entry.time} {entry.transport} {entry.method} {entry.target} {entry.status ?? "—"} {entry.duration.toFixed(1)} ms</small><div style={{ background: "currentColor", height: 3, width: `${Math.max(1, entry.duration / maxDuration * 100)}%` }} /></div>)}
-      </div>
-    </details>
+      <section className="communication-debugger__results">
+        <div className="communication-debugger__section-head">
+          <h3 className="stat-label">Traffic and latency</h3>
+          <Button type="button" variant="ghost" size="sm" onClick={clearDiagnostics}>Clear</Button>
+        </div>
+        <div className="communication-debugger__entries">
+          {entries.slice().reverse().map((entry, index) => (
+            <div className="communication-debugger__entry" key={`${entry.time}-${index}`}>
+              <small>{entry.time} {entry.transport} {entry.method} {entry.target} {entry.status ?? "—"} {entry.duration.toFixed(1)} ms</small>
+              <div className="communication-debugger__bar" style={{ width: `${Math.max(1, entry.duration / maxDuration * 100)}%` }} />
+            </div>
+          ))}
+        </div>
+        {result && <pre className="communication-debugger__output">{result}</pre>}
+      </section>
+    </div>
   );
 }
 
 export function CommunicationDebugger() {
   const [enabled, setEnabled] = useState(false);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     const sync = () => {
       const active = isDeveloperMode();
       setEnabled(active);
-      if (!active) clearDiagnostics();
+      if (!active) {
+        setOpen(false);
+        clearDiagnostics();
+      }
     };
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-developer-mode"] });
     sync();
     return () => observer.disconnect();
   }, []);
-  return enabled ? <DebuggerPanel /> : null;
+  return enabled ? (
+    <>
+      <Button className="communication-debugger__launcher" type="button" variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={open} hidden={open} onClick={() => setOpen(true)}>
+        Communication debugger
+      </Button>
+      <div className="communication-debugger" hidden={!open}>
+        <EntitySheet title="Communication debugger" onClose={() => setOpen(false)} closeLabel="Close">
+          <DebuggerPanel />
+        </EntitySheet>
+      </div>
+    </>
+  ) : null;
 }
