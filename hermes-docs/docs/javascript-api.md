@@ -51,7 +51,8 @@ type HermesResponse = {
 };
 ```
 
-`SUB` answers 400 here — it needs a listener.
+`SUB` answers 400 here — it needs a listener. `NOTIFY` is server-originated and answers 405
+when sent as a request.
 
 ## `subscribeHermes(uri, listener): Promise<() => void>`
 

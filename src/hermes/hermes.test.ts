@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { registerApps } from "../apps/registry";
 import type { InternalAppBundle } from "../apps/types";
 import { registerEntityRoutes } from "../entities/uri";
-import { hermesViewPath, resolveHermesUri } from "./hermes";
+import { setSupabaseClient } from "../supabase/client";
+import { hermesRequest, hermesViewPath, publishHermes, resolveHermesUri, subscribeHermes, type HermesMessage } from "./hermes";
+import { hermesFetch } from "./fetch";
 import { hermesMethod, isHermesUri, parseHermesUri, queryValue, splitSubjectUri, sseEvent, statusForDatabaseError, toHermesUri } from "./uri";
 
 describe("hm:// URIs", () => {
@@ -27,8 +29,167 @@ describe("hm:// URIs", () => {
   test("builds URIs and reads methods", () => {
     expect(toHermesUri("Ideas", "idea", "a b")).toBe("hm://ideas/idea/a%20b");
     expect(hermesMethod("sub")).toBe("SUB");
+    expect(hermesMethod("notify")).toBe("NOTIFY");
     expect(hermesMethod(undefined)).toBe("GET");
     expect(hermesMethod("TRACE")).toBeNull();
+  });
+
+  describe("Hermes realtime notifications", () => {
+    let userId = "user-a";
+    let waitForRow: Promise<void> | null = null;
+    let delayRemoval = false;
+    const finishRemovals: (() => void)[] = [];
+    const channels: {
+      name: string;
+      handler?: (payload: { new: Record<string, unknown> }) => void;
+      removed: boolean;
+      on: (type: string, filter: unknown, handler: (payload: { new: Record<string, unknown> }) => void) => unknown;
+      subscribe: (callback?: (status: string) => void) => unknown;
+      send: () => Promise<void>;
+    }[] = [];
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: userId } } } }) },
+      rpc: async () => {
+        await waitForRow;
+        return { data: { id: "row-1" }, error: null };
+      },
+      channel: (name: string) => {
+        const channel = {
+          name,
+          removed: false,
+          handler: undefined as ((payload: { new: Record<string, unknown> }) => void) | undefined,
+          on(type: string, _filter: unknown, handler: (payload: { new: Record<string, unknown> }) => void) {
+            if (type === "postgres_changes") this.handler = handler;
+            return this;
+          },
+          subscribe(callback?: (status: string) => void) {
+            callback?.("SUBSCRIBED");
+            return this;
+          },
+          send: async () => {},
+        };
+        channels.push(channel);
+        return channel;
+      },
+      removeChannel: async (channel: { name: string; removed: boolean }) => {
+        if (delayRemoval && channel.name.startsWith("hm-events:")) {
+          await new Promise<void>((resolve) => finishRemovals.push(resolve));
+        }
+        channel.removed = true;
+      },
+    };
+    setSupabaseClient(client as never);
+
+    const event = (id = "row-1", type = "idea") => ({
+      subject_uri: `spacify:${type}:${id}`,
+      predicate: "updated",
+      attribute: "title",
+      value: '"New title"',
+      old_value: '"Old title"',
+      occurred_at: "2026-01-01T00:00:00Z",
+    });
+    const emit = (user: string, row: Record<string, unknown>) => {
+      const channel = [...channels].reverse().find((candidate) => candidate.name.startsWith(`hm-events:${user}:`) && !candidate.removed);
+      expect(channel?.handler).toBeDefined();
+      channel!.handler!({ new: row });
+    };
+
+    test("pushes matching changes as NOTIFY and preserves PUB and cleanup", async () => {
+      const appMessages: HermesMessage[] = [];
+      const typeMessages: HermesMessage[] = [];
+      const rowMessages: HermesMessage[] = [];
+      const stopApp = await subscribeHermes("hm://ideas", (message) => appMessages.push(message));
+      const stopType = await subscribeHermes("hm://ideas/idea", (message) => typeMessages.push(message));
+      const stopRow = await subscribeHermes("hm://ideas/idea/my-idea", (message) => rowMessages.push(message));
+
+      emit(userId, event("other"));
+      emit(userId, event("row-1", "other_type"));
+      emit(userId, event());
+      expect(appMessages).toHaveLength(2);
+      expect(typeMessages).toHaveLength(2);
+      expect(rowMessages).toHaveLength(1);
+      expect(rowMessages[0]).toMatchObject({
+        uri: "hm://ideas/idea/my-idea",
+        method: "NOTIFY",
+        source: "entity",
+        body: { event: "updated", entity: "spacify:idea:row-1", attribute: "title", value: "New title", oldValue: "Old title" },
+      });
+
+      await publishHermes("hm://ideas/idea/row-1", { typing: true });
+      expect(rowMessages[1]).toMatchObject({ method: "PUB", source: "publish", body: { typing: true } });
+      expect((await hermesRequest({ uri: "hm://ideas/idea", method: "NOTIFY" })).status).toBe(405);
+      stopRow();
+      stopRow();
+      emit(userId, event());
+      expect(rowMessages).toHaveLength(2);
+      stopType();
+      stopApp();
+      expect(channels.filter((channel) => !channel.removed)).toHaveLength(0);
+    });
+
+    test("streams NOTIFY on the existing SUB response and stops on cancellation", async () => {
+      const response = await hermesFetch("hm://ideas/idea", { method: "SUB" });
+      expect(response.headers.get("content-type")).toContain("text/event-stream");
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      expect(decoder.decode((await reader.read()).value)).toContain(": subscribed");
+      emit(userId, event());
+      const chunk = decoder.decode((await reader.read()).value);
+      expect(chunk).toStartWith("event: message\n");
+      expect(JSON.parse(chunk.split("data: ")[1])).toMatchObject({ method: "NOTIFY", source: "entity", uri: "hm://ideas/idea" });
+      await reader.cancel();
+      expect(channels.filter((channel) => !channel.removed)).toHaveLength(0);
+    });
+
+    test("does not deliver one user's changes to a previous user's listeners", async () => {
+      const previous: HermesMessage[] = [];
+      const current: HermesMessage[] = [];
+      const stopPrevious = await subscribeHermes("hm://ideas/idea", (message) => previous.push(message));
+      userId = "user-b";
+      const stopCurrent = await subscribeHermes("hm://ideas/idea", (message) => current.push(message));
+      emit(userId, event());
+      expect(previous).toHaveLength(0);
+      expect(current).toHaveLength(1);
+      stopCurrent();
+      expect(channels.filter((channel) => channel.name.startsWith("hm-events:user-b:") && !channel.removed)).toHaveLength(0);
+      stopPrevious();
+      userId = "user-a";
+    });
+
+    test("rejects a delayed subscription after the session changes", async () => {
+      let finishRow!: () => void;
+      waitForRow = new Promise<void>((resolve) => { finishRow = resolve; });
+      const delayed = subscribeHermes("hm://ideas/idea/my-idea", () => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      userId = "user-b";
+      const messages: HermesMessage[] = [];
+      const stop = await subscribeHermes("hm://ideas/idea", (message) => messages.push(message));
+      finishRow();
+      await expect(delayed).rejects.toMatchObject({ status: 401 });
+      waitForRow = null;
+      emit(userId, event());
+      expect(messages).toHaveLength(1);
+      stop();
+      userId = "user-a";
+    });
+
+    test("uses a fresh event channel while the previous channel is closing", async () => {
+      delayRemoval = true;
+      const stop = await subscribeHermes("hm://ideas/idea", () => {});
+      const first = channels.at(-1)!;
+      stop();
+      const messages: HermesMessage[] = [];
+      const stopAgain = await subscribeHermes("hm://ideas/idea", (message) => messages.push(message));
+      const second = channels.at(-1)!;
+      expect(second.name).not.toBe(first.name);
+      first.handler!({ new: event() });
+      emit(userId, event());
+      expect(messages).toHaveLength(1);
+      stopAgain();
+      delayRemoval = false;
+      finishRemovals.splice(0).forEach((finish) => finish());
+      await Promise.resolve();
+    });
   });
 
   test("maps database errors to statuses", () => {

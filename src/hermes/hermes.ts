@@ -21,7 +21,7 @@ import {
 /**
  * Hermes for gondol: one request/response API over every app's entities and server functions,
  * addressed by hm:// URIs (./uri.ts), after the protocol Spotify's clients speak to their backend.
- * Besides HTTP's verbs it has SUB (listen to a URI) and PUB (send a message to its listeners).
+ * Besides HTTP's verbs it has SUB, PUB and server-originated NOTIFY messages.
  *
  *   GET    hm://<app>                    the app: its entity types and functions
  *   GET    hm://<app>/<entity>           list rows (?q, where, match, order_by, desc, limit, offset, fields, include_deleted; ?describe for the type's fields)
@@ -60,10 +60,10 @@ export type HermesResponse = {
   body: unknown;
 };
 
-/** What SUB delivers: a PUB to the URI, or a change of an entity it names (from the audit trail). */
+/** What SUB delivers: a PUB to the URI, or a NOTIFY for an entity change. */
 export type HermesMessage = {
   uri: string;
-  method: "PUB";
+  method: "PUB" | "NOTIFY";
   source: "publish" | "entity";
   headers: Record<string, string>;
   body: unknown;
@@ -334,6 +334,7 @@ export async function hermesRequest(request: HermesRequest): Promise<HermesRespo
   const body = parseBody(request.body);
   try {
     if (method === "SUB") return problem(uri, 400, "SUB needs a listener: use subscribeHermes(), or fetch() for a stream of events");
+    if (method === "NOTIFY") return problem(uri, 405, "NOTIFY is a server-originated message");
     if (method === "PUB") {
       await publishHermes(uri, body, request.headers);
       return respond(uri, 202, null);
@@ -471,9 +472,10 @@ export async function publishHermes(uri: string, body: unknown, headers: Record<
 }
 
 // Entity changes come from the audit trail: one channel per user on its event_log inserts.
-type EntityWatch = { uri: string; types: Set<string>; id: string | null; listener: HermesListener };
+type EntityWatch = { userId: string; uri: string; types: Set<string>; id: string | null; listener: HermesListener };
 const entityWatches = new Set<EntityWatch>();
 let eventChannel: { userId: string; channel: RealtimeChannel } | null = null;
+let eventChannelSequence = 0;
 
 function toEntityEvent(row: Record<string, unknown>, type: string): HermesEntityEvent {
   return {
@@ -496,20 +498,25 @@ function watchEntities(userId: string, watch: EntityWatch): () => void {
   }
   if (!eventChannel) {
     const channel = supabase
-      .channel(`hm-events:${userId}`)
+      .channel(`hm-events:${userId}:${eventChannelSequence++}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "event_log", filter: `user_id=eq.${userId}` }, ({ new: row }) => {
+        if (eventChannel?.channel !== channel) return;
         const subject = splitSubjectUri(String((row as Record<string, unknown>).subject_uri ?? ""));
         if (!subject) return;
         for (const candidate of entityWatches) {
-          if (!candidate.types.has(subject.type) || (candidate.id && candidate.id !== subject.id)) continue;
-          candidate.listener({
-            uri: candidate.uri,
-            method: "PUB",
-            source: "entity",
-            headers: {},
-            body: toEntityEvent(row as Record<string, unknown>, subject.type),
-            receivedAt: new Date().toISOString(),
-          });
+          if (candidate.userId !== userId || !candidate.types.has(subject.type) || (candidate.id && candidate.id !== subject.id)) continue;
+          try {
+            candidate.listener({
+              uri: candidate.uri,
+              method: "NOTIFY",
+              source: "entity",
+              headers: {},
+              body: toEntityEvent(row as Record<string, unknown>, subject.type),
+              receivedAt: new Date().toISOString(),
+            });
+          } catch (error) {
+            console.error("A Hermes listener failed", error);
+          }
         }
       })
       .subscribe();
@@ -518,7 +525,7 @@ function watchEntities(userId: string, watch: EntityWatch): () => void {
   entityWatches.add(watch);
   return () => {
     entityWatches.delete(watch);
-    if (!entityWatches.size && eventChannel) {
+    if (eventChannel && ![...entityWatches].some((candidate) => candidate.userId === eventChannel?.userId)) {
       void supabase.removeChannel(eventChannel.channel);
       eventChannel = null;
     }
@@ -535,16 +542,17 @@ export async function subscribeHermes(uri: string, listener: HermesListener): Pr
   const userId = await signedIn();
   if (!userId) throw new HermesError("Sign in first", 401, uri);
   const { topic, target, entityId } = await topicOf(uri);
+  if (await signedIn() !== userId) throw new HermesError("Session changed while subscribing", 401, uri);
   const name = channelName(userId, topic);
   const entry = joinTopic(userId, topic);
   entry.listeners.add(listener);
   let stopEntities: (() => void) | null = null;
   if (target.kind === "entity" && !target.rest.length) {
-    stopEntities = watchEntities(userId, { uri, types: new Set([target.type]), id: entityId, listener });
+    stopEntities = watchEntities(userId, { userId, uri, types: new Set([target.type]), id: entityId, listener });
   } else if (target.kind === "app") {
     const site = getCurrentSite();
     const types = hermesAppEntityTypes(target.app).filter((type) => siteShowsType(site, type));
-    if (types.length) stopEntities = watchEntities(userId, { uri, types: new Set(types), id: null, listener });
+    if (types.length) stopEntities = watchEntities(userId, { userId, uri, types: new Set(types), id: null, listener });
   }
   let stopped = false;
   return () => {

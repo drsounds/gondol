@@ -5,8 +5,8 @@ title: SUB and PUB
 
 # SUB and PUB
 
-Hermes' two extra methods. **SUB** listens to a URI; **PUB** sends a message to everyone listening to
-it. Every URI under an app can be a topic — entities, functions and free paths like
+**SUB** listens to a URI; **PUB** sends a message to everyone listening to it. The server pushes
+entity changes to subscribers as **NOTIFY** messages. Every URI under an app can be a topic — entities, functions and free paths like
 `hm://chat/rooms/kitchen`.
 
 ```js
@@ -24,7 +24,7 @@ stop();
 ```ts
 type HermesMessage = {
   uri: string;            // the URI you subscribed to (entity events) or that was PUBlished to
-  method: "PUB";
+  method: "PUB" | "NOTIFY";
   source: "publish" | "entity";
   headers: Record<string, string>;
   body: unknown;          // the PUB's body, or a HermesEntityEvent
@@ -59,8 +59,9 @@ A SUB on an **app**, an **entity type** or a **row** also hears changes to the r
 
 They come from the audit trail: the `log_event()` trigger writes one `event_log` row per insert,
 link, changed field and delete, and Hermes listens to the user's inserts there over Realtime
-(`postgres_changes`, so `event_log`'s RLS applies). Each one arrives as a message with
-`source: "entity"`:
+(`postgres_changes`, so `event_log`'s RLS applies). Each one arrives over the existing subscription
+as a `method: "NOTIFY"`, `source: "entity"` message. NOTIFY is server-originated, not a client
+request; sending it as a request returns 405. The body is a JSON delta, not Protobuf or a revision:
 
 ```ts
 type HermesEntityEvent = {
@@ -92,7 +93,7 @@ for (;;) {
 ```
 
 The answer is `text/event-stream`: first a `: subscribed to <uri>` comment, then one
-`event: message` per message. It runs until the body is cancelled or the request's `signal`
+`event: message` per message, with `method` distinguishing `PUB` from `NOTIFY`. It runs until the body is cancelled or the request's `signal`
 aborts. Errors before listening (401, 404) are ordinary JSON answers.
 
 ```js

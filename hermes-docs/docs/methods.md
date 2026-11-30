@@ -17,9 +17,11 @@ title: Methods
 | <span class="hm-method">GET</span> / <span class="hm-method">POST</span> | `hm://<app>/<function>` | run the function | 200 |
 | <span class="hm-method">SUB</span> | anything under an app | listen | 200 (a stream) |
 | <span class="hm-method">PUB</span> | anything under an app | send to listeners | 202 |
+| <span class="hm-method">NOTIFY</span> | a subscribed app, type or row | server push for an entity change | no client request |
 
 Any other combination answers **405** with the methods that are allowed in the detail, e.g.
 `DELETE isn't allowed on a list of entities (GET, POST, SUB, PUB)`.
+`NOTIFY` is sent by the server on a SUB stream; a client request using it answers 405.
 
 `PUT` and `PATCH` are the same: both change only the fields in the body. Hermes has no `HEAD`,
 `OPTIONS` (the Electron handler answers CORS preflights itself) or `TRACE`.

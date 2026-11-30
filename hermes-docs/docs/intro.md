@@ -9,8 +9,8 @@ description: hm:// is gondol's take on Spotify's Hermes protocol, an address for
 
 **hm://** is one request/response protocol over everything a gondol app keeps: every app's
 **entities** (tasks, ideas, books, playlists, …) and its **server functions**. It is gondol's take on
-**Hermes**, the protocol Spotify's clients use to talk to their backend, with **SUB** and **PUB**
-added to HTTP's verbs for live updates.
+**Hermes**, the protocol Spotify's clients use to talk to their backend, with **SUB**, **PUB** and
+server-originated **NOTIFY** messages for live updates.
 
 ```text
 hm://ideas/idea/my-first-idea
@@ -36,7 +36,8 @@ const stop = await hermes.sub("hm://ideas/idea/my-first-idea", (message) => cons
   `hm://<app>/<function>` runs any function an app declares. No table names, no endpoints to learn.
 - **The verbs you know.** <span class="hm-method">GET</span> <span class="hm-method">POST</span>
   <span class="hm-method">PUT</span> <span class="hm-method">PATCH</span> <span class="hm-method">DELETE</span>, plus
-  <span class="hm-method">SUB</span> to listen and <span class="hm-method">PUB</span> to send.
+  <span class="hm-method">SUB</span> to listen, <span class="hm-method">PUB</span> to send and
+  <span class="hm-method">NOTIFY</span> for server-pushed changes.
 - **The user's rights, nothing more.** Every request runs as the signed-in user through row level
   security; apps and entity types a site hides are simply not there. See [Security](./security.md).
 - **Everywhere the app runs.** `fetch("hm://…")` in the browser, a real `hm://` protocol handler in
