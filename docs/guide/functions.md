@@ -156,6 +156,21 @@ Two request headers narrow what the router serves on `/mcp` and in the catalogue
 user has on and, on a [site](./sites.md), the entity types the site shows (`useAppRouterScope()`,
 `setAppRouterScope()` in `gondol/api/client`). They only ever narrow: the database still decides.
 
+## Communication debugger
+
+Enable developer mode in Account (or the desktop Developer menu) to open the Communication
+debugger from the corner of the shell. Its Hermes tab sends requests and subscribes to `hm://`
+topics; its entity tab exercises local type/key lookup, MCP methods, the app API REST gateway,
+and Supabase's `graphql_public` endpoint (when enabled by the deployment). MCP parameters and
+GraphQL variables are JSON objects. REST requests use the gateway's OAuth credentials, supplied
+in the headers, rather than automatically granting the browser session gateway access.
+
+The traffic timeline and latency bars retain up to 200 Hermes and shared-client Supabase request
+records in memory only while developer mode is enabled. Query strings, headers and bodies are not
+stored in the timeline, but paths and manually displayed results may contain private information.
+Clear the timeline or turn off developer mode when finished. Manual write requests and MCP tools
+can change or delete data; they use the caller's existing permissions.
+
 ## Building and deploying the router
 
 `gondol-api` (see [App APIs](./api.md)) writes the router's files next to the gateway's:

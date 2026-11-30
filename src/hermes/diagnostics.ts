@@ -29,7 +29,14 @@ export function onDiagnostics(listener: () => void): () => void {
 /** Only metadata is retained; queries, headers and bodies can contain credentials. */
 export function recordDiagnostic(entry: DiagnosticEntry): void {
   if (!isDeveloperMode()) return;
-  entries.push({ ...entry, target: entry.target.split(/[?#]/, 1)[0] });
+  let target = "[invalid URI]";
+  try {
+    const url = new URL(entry.target);
+    target = `${url.protocol}//${url.host}${url.pathname}`;
+  } catch {
+    // Invalid requests can contain arbitrary input; do not retain it.
+  }
+  entries.push({ ...entry, target });
   if (entries.length > 200) entries.shift();
   listeners.forEach((listener) => {
     try { listener(); } catch { /* Diagnostics must not affect requests. */ }
