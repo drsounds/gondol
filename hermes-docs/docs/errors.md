@@ -25,6 +25,7 @@ Errors are answers, not exceptions: a status and a problem body.
 
 404s never say *why* something isn't there: an app the site leaves out looks exactly like one that
 doesn't exist.
+Server failures return a generic detail instead of internal exception or database messages.
 
 ## In the JavaScript API
 

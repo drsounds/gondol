@@ -54,7 +54,8 @@ async function subscribeStream(uri: string, signal?: AbortSignal | null): Promis
     });
   } catch (error) {
     const status = error instanceof HermesError ? error.status : 500;
-    return json(status, { title: "Error", status, detail: error instanceof Error ? error.message : String(error) });
+    const detail = error instanceof HermesError && status < 500 ? error.message : "Internal server error";
+    return json(status, { title: "Error", status, detail });
   }
   const end = () => {
     stop?.();
@@ -90,7 +91,8 @@ export async function hermesFetch(input: RequestInfo | URL, init?: RequestInit):
     body = await bodyOf(input, init);
   } catch (error) {
     const status = error instanceof HermesError ? error.status : 400;
-    return json(status, { title: "Error", status, detail: error instanceof Error ? error.message : String(error) });
+    const detail = error instanceof HermesError && status < 500 ? error.message : "Could not read request body";
+    return json(status, { title: "Error", status, detail });
   }
   const request: HermesRequest = { uri, method, headers: headersOf(input, init), body, signal: signal ?? undefined };
   const response = await hermesRequest(request);

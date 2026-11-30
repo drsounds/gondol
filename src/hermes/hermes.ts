@@ -117,7 +117,7 @@ function respond(uri: string, status: number, body: unknown, headers: Record<str
 }
 
 function problem(uri: string, status: number, detail: string): HermesResponse {
-  return respond(uri, status, { title: STATUS_TEXT[status] ?? "Error", status, detail });
+  return respond(uri, status, { title: STATUS_TEXT[status] ?? "Error", status, detail: status >= 500 ? "Internal server error" : detail });
 }
 
 // ── Resolving a URI ─────────────────────────────────────────────────────────────────────────────
@@ -341,11 +341,11 @@ async function dispatchHermesRequest(request: HermesRequest): Promise<HermesResp
   if (!method) return problem(uri, 405, `Hermes has no method ${String(request.method)}`);
   const parsed = parseHermesUri(uri);
   if (!parsed) return problem(uri, 400, "Not an hm:// URI (hm://<app>/<entity or function>[/<key>])");
-  if (!(await signedIn())) return problem(uri, 401, "Sign in first");
-  const target = resolveHermesUri(parsed);
-  if (!target) return problem(uri, 404, `Nothing at ${uri}`);
-  const body = parseBody(request.body);
   try {
+    if (!(await signedIn())) return problem(uri, 401, "Sign in first");
+    const target = resolveHermesUri(parsed);
+    if (!target) return problem(uri, 404, `Nothing at ${uri}`);
+    const body = parseBody(request.body);
     if (method === "SUB") return problem(uri, 400, "SUB needs a listener: use subscribeHermes(), or fetch() for a stream of events");
     if (method === "NOTIFY") return problem(uri, 405, "NOTIFY is a server-originated message");
     if (method === "PUB") {
@@ -365,7 +365,7 @@ async function dispatchHermesRequest(request: HermesRequest): Promise<HermesResp
   } catch (error) {
     if (error instanceof HermesError) return problem(uri, error.status, error.message);
     if (request.signal?.aborted) throw error;
-    return problem(uri, 500, error instanceof Error ? error.message : String(error));
+    return problem(uri, 500, "Internal server error");
   }
 }
 

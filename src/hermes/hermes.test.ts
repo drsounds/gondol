@@ -38,6 +38,8 @@ describe("hm:// URIs", () => {
     let userId = "user-a";
     let waitForRow: Promise<void> | null = null;
     let delayRemoval = false;
+    let sessionFailure: unknown = null;
+    let rpcFailure: { code: string; message: string } | null = null;
     const finishRemovals: (() => void)[] = [];
     const channels: {
       name: string;
@@ -48,9 +50,13 @@ describe("hm:// URIs", () => {
       send: () => Promise<void>;
     }[] = [];
     const client = {
-      auth: { getSession: async () => ({ data: { session: { user: { id: userId } } } }) },
+      auth: { getSession: async () => {
+        if (sessionFailure) throw sessionFailure;
+        return { data: { session: { user: { id: userId } } } };
+      } },
       rpc: async () => {
         await waitForRow;
+        if (rpcFailure) return { data: null, error: rpcFailure };
         return { data: { id: "row-1" }, error: null };
       },
       channel: (name: string) => {
@@ -139,6 +145,55 @@ describe("hm:// URIs", () => {
       expect(JSON.parse(chunk.split("data: ")[1])).toMatchObject({ method: "NOTIFY", source: "entity", uri: "hm://ideas/idea" });
       await reader.cancel();
       expect(channels.filter((channel) => !channel.removed)).toHaveLength(0);
+    });
+
+    test("hides unexpected session failures from requests and subscriptions", async () => {
+      sessionFailure = new Error("private stack\n    at internal/path.ts:42");
+      try {
+        const request = await hermesFetch("hm://ideas/idea");
+        expect(request.status).toBe(500);
+        expect(await request.json()).toMatchObject({ detail: "Internal server error" });
+        const subscription = await hermesFetch("hm://ideas/idea", { method: "SUB" });
+        expect(subscription.status).toBe(500);
+        expect(await subscription.json()).toMatchObject({ detail: "Internal server error" });
+        const controller = new AbortController();
+        controller.abort();
+        await expect(hermesRequest({ uri: "hm://ideas/idea", signal: controller.signal })).rejects.toBe(sessionFailure);
+      } finally {
+        sessionFailure = null;
+      }
+    });
+
+    test("hides database server errors but preserves client error details", async () => {
+      try {
+        rpcFailure = { code: "XX000", message: "private stack\n    at database" };
+        const failure = await hermesFetch("hm://ideas/idea");
+        expect(failure.status).toBe(500);
+        expect(await failure.json()).toMatchObject({ detail: "Internal server error" });
+        const failedSubscription = await hermesFetch("hm://ideas/idea/my-idea", { method: "SUB" });
+        expect(failedSubscription.status).toBe(500);
+        expect(await failedSubscription.json()).toMatchObject({ detail: "Internal server error" });
+        rpcFailure = { code: "P0002", message: "Not found" };
+        const missing = await hermesFetch("hm://ideas/idea");
+        expect(missing.status).toBe(404);
+        expect(await missing.json()).toMatchObject({ detail: "Not found" });
+        const missingSubscription = await hermesFetch("hm://ideas/idea/my-idea", { method: "SUB" });
+        expect(missingSubscription.status).toBe(404);
+        expect(await missingSubscription.json()).toMatchObject({ detail: "Not found" });
+      } finally {
+        rpcFailure = null;
+      }
+    });
+
+    test("hides unexpected body read errors and preserves validation errors", async () => {
+      const body = new Blob(["data"]);
+      body.text = async () => { throw new Error("private stack\n    at body reader"); };
+      const failure = await hermesFetch("hm://ideas/idea", { method: "POST", body });
+      expect(failure.status).toBe(400);
+      expect(await failure.json()).toMatchObject({ detail: "Could not read request body" });
+      const invalid = await hermesFetch("hm://ideas/idea", { method: "POST", body: new ReadableStream() });
+      expect(invalid.status).toBe(422);
+      expect(await invalid.json()).toMatchObject({ detail: "hm:// takes JSON or text bodies" });
     });
 
     test("does not deliver one user's changes to a previous user's listeners", async () => {
