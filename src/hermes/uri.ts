@@ -12,8 +12,8 @@
 
 export const HERMES_SCHEME = "hm:";
 
-/** Methods: HTTP's, plus SUB (listen for messages on a URI) and PUB (send one to its listeners). */
-export const HERMES_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "SUB", "PUB"] as const;
+/** Methods: HTTP's, SUB and PUB, plus server-originated NOTIFY. */
+export const HERMES_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "SUB", "PUB", "NOTIFY"] as const;
 export type HermesMethod = (typeof HERMES_METHODS)[number];
 
 export type ParsedHermesUri = {
