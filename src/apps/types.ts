@@ -100,6 +100,8 @@ export interface AppFeature extends Capability {
   aliases?: string[];
   /** Routable, but left out of the app's menu section (linked from elsewhere, e.g. the main nav). */
   hiddenFromNav?: boolean;
+  /** Only in the app's menu while developer mode is on. */
+  developerOnly?: boolean;
   Page: ComponentType<AppFeaturePageProps>;
   actions?: AppAction[];
 }

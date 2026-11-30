@@ -3,6 +3,7 @@ import { useActiveBundles, useRegisteredBundles } from "./hooks";
 import { getLocalizedText } from "./types";
 import { featureCapability } from "./registry";
 import { useSiteOffers } from "../sites/capabilities";
+import { useDeveloperMode } from "../shell/developerMode";
 import type {
   InternalAppBundle,
   AppFeature,
@@ -23,6 +24,7 @@ import type {
 export function useAppNavigation(locale = "en"): DynamicMenuSection[] {
   const activeBundles = useActiveBundles();
   const offers = useSiteOffers();
+  const developerMode = useDeveloperMode();
 
   return useMemo(() => {
     const sections: DynamicMenuSection[] = [];
@@ -34,7 +36,7 @@ export function useAppNavigation(locale = "en"): DynamicMenuSection[] {
       if (offered.length === 0) continue;
 
       const items: DynamicMenuItem[] = offered
-        .filter((feature) => !feature.hiddenFromNav)
+        .filter((feature) => !feature.hiddenFromNav && (developerMode || !feature.developerOnly))
         .map((feature) => {
         const featurePath = feature.path.startsWith("/") ? feature.path : `/${feature.path}`;
         return {
@@ -62,7 +64,7 @@ export function useAppNavigation(locale = "en"): DynamicMenuSection[] {
     }
 
     return sections;
-  }, [activeBundles, locale, offers]);
+  }, [activeBundles, locale, offers, developerMode]);
 }
 
 /**

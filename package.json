@@ -93,6 +93,7 @@
     "./apps/shellHooks": "./src/apps/shellHooks.ts",
     "./apps/types": "./src/apps/types.ts",
     "./builtin/accounts/features/accounts/src/pages/AccountsPage": "./src/builtin/accounts/features/accounts/src/pages/AccountsPage.tsx",
+    "./builtin/accounts/features/developer/src/pages/DeveloperPage": "./src/builtin/accounts/features/developer/src/pages/DeveloperPage.tsx",
     "./builtin/accounts": "./src/builtin/accounts/index.ts",
     "./builtin/accounts/models/accounts": "./src/builtin/accounts/models/accounts.ts",
     "./builtin/accounts/models/types": "./src/builtin/accounts/models/types.ts",

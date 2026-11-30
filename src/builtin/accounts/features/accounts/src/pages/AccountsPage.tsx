@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card } from "../../../../../../design-system/bungalow-79d923";
 import { useI18n } from "../../../../../../i18n/i18n";
 import { useAccountConnections, useConnectGithub, useDisconnectAccount } from "../../../../models/accounts";
+import { DeveloperModeToggle } from "../../../../../../shell/DeveloperModeToggle";
 import { SkeletonRows } from "../../../../../../shell/Skeleton";
 
 export function AccountsPage() {
@@ -58,6 +59,7 @@ export function AccountsPage() {
         {connect.error ? <p className="bungalow-help bungalow-help--error">{connect.error.message}</p> : null}
         {disconnect.error ? <p className="bungalow-help bungalow-help--error">{disconnect.error.message}</p> : null}
         {accounts.error ? <p className="bungalow-help bungalow-help--error">{accounts.error.message}</p> : null}
+        <DeveloperModeToggle />
       </div>
     </Card>
   );

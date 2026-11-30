@@ -80,6 +80,19 @@ export function useBrowserDeveloperMode(): [boolean, (enabled: boolean) => void]
   return [enabled, setBrowserDeveloperMode];
 }
 
+/** Whether developer mode is on (browser or desktop app), following the document's attribute. */
+export function useDeveloperMode(): boolean {
+  const [enabled, setEnabled] = useState(isDeveloperMode);
+  useEffect(() => {
+    const sync = () => setEnabled(isDeveloperMode());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: [ATTRIBUTE] });
+    return () => observer.disconnect();
+  }, []);
+  return enabled;
+}
+
 /** Applies developer mode and blocks the native context menu outside it. Returns a cleanup. */
 export function installDeveloperMode(): () => void {
   const desktop = isDesktopApp();
