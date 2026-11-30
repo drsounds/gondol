@@ -475,6 +475,7 @@ export async function publishHermes(uri: string, body: unknown, headers: Record<
 type EntityWatch = { userId: string; uri: string; types: Set<string>; id: string | null; listener: HermesListener };
 const entityWatches = new Set<EntityWatch>();
 let eventChannel: { userId: string; channel: RealtimeChannel } | null = null;
+let eventChannelSequence = 0;
 
 function toEntityEvent(row: Record<string, unknown>, type: string): HermesEntityEvent {
   return {
@@ -497,9 +498,9 @@ function watchEntities(userId: string, watch: EntityWatch): () => void {
   }
   if (!eventChannel) {
     const channel = supabase
-      .channel(`hm-events:${userId}`)
+      .channel(`hm-events:${userId}:${eventChannelSequence++}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "event_log", filter: `user_id=eq.${userId}` }, ({ new: row }) => {
-        if (eventChannel?.userId !== userId) return;
+        if (eventChannel?.channel !== channel) return;
         const subject = splitSubjectUri(String((row as Record<string, unknown>).subject_uri ?? ""));
         if (!subject) return;
         for (const candidate of entityWatches) {
@@ -541,6 +542,7 @@ export async function subscribeHermes(uri: string, listener: HermesListener): Pr
   const userId = await signedIn();
   if (!userId) throw new HermesError("Sign in first", 401, uri);
   const { topic, target, entityId } = await topicOf(uri);
+  if (await signedIn() !== userId) throw new HermesError("Session changed while subscribing", 401, uri);
   const name = channelName(userId, topic);
   const entry = joinTopic(userId, topic);
   entry.listeners.add(listener);

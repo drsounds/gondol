@@ -36,6 +36,9 @@ describe("hm:// URIs", () => {
 
   describe("Hermes realtime notifications", () => {
     let userId = "user-a";
+    let waitForRow: Promise<void> | null = null;
+    let delayRemoval = false;
+    const finishRemovals: (() => void)[] = [];
     const channels: {
       name: string;
       handler?: (payload: { new: Record<string, unknown> }) => void;
@@ -46,7 +49,10 @@ describe("hm:// URIs", () => {
     }[] = [];
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: userId } } } }) },
-      rpc: async () => ({ data: { id: "row-1" }, error: null }),
+      rpc: async () => {
+        await waitForRow;
+        return { data: { id: "row-1" }, error: null };
+      },
       channel: (name: string) => {
         const channel = {
           name,
@@ -65,7 +71,12 @@ describe("hm:// URIs", () => {
         channels.push(channel);
         return channel;
       },
-      removeChannel: async (channel: { removed: boolean }) => { channel.removed = true; },
+      removeChannel: async (channel: { name: string; removed: boolean }) => {
+        if (delayRemoval && channel.name.startsWith("hm-events:")) {
+          await new Promise<void>((resolve) => finishRemovals.push(resolve));
+        }
+        channel.removed = true;
+      },
     };
     setSupabaseClient(client as never);
 
@@ -78,7 +89,7 @@ describe("hm:// URIs", () => {
       occurred_at: "2026-01-01T00:00:00Z",
     });
     const emit = (user: string, row: Record<string, unknown>) => {
-      const channel = [...channels].reverse().find((candidate) => candidate.name === `hm-events:${user}` && !candidate.removed);
+      const channel = [...channels].reverse().find((candidate) => candidate.name.startsWith(`hm-events:${user}:`) && !candidate.removed);
       expect(channel?.handler).toBeDefined();
       channel!.handler!({ new: row });
     };
@@ -140,9 +151,44 @@ describe("hm:// URIs", () => {
       expect(previous).toHaveLength(0);
       expect(current).toHaveLength(1);
       stopCurrent();
-      expect(channels.filter((channel) => channel.name === "hm-events:user-b" && !channel.removed)).toHaveLength(0);
+      expect(channels.filter((channel) => channel.name.startsWith("hm-events:user-b:") && !channel.removed)).toHaveLength(0);
       stopPrevious();
       userId = "user-a";
+    });
+
+    test("rejects a delayed subscription after the session changes", async () => {
+      let finishRow!: () => void;
+      waitForRow = new Promise<void>((resolve) => { finishRow = resolve; });
+      const delayed = subscribeHermes("hm://ideas/idea/my-idea", () => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      userId = "user-b";
+      const messages: HermesMessage[] = [];
+      const stop = await subscribeHermes("hm://ideas/idea", (message) => messages.push(message));
+      finishRow();
+      await expect(delayed).rejects.toMatchObject({ status: 401 });
+      waitForRow = null;
+      emit(userId, event());
+      expect(messages).toHaveLength(1);
+      stop();
+      userId = "user-a";
+    });
+
+    test("uses a fresh event channel while the previous channel is closing", async () => {
+      delayRemoval = true;
+      const stop = await subscribeHermes("hm://ideas/idea", () => {});
+      const first = channels.at(-1)!;
+      stop();
+      const messages: HermesMessage[] = [];
+      const stopAgain = await subscribeHermes("hm://ideas/idea", (message) => messages.push(message));
+      const second = channels.at(-1)!;
+      expect(second.name).not.toBe(first.name);
+      first.handler!({ new: event() });
+      emit(userId, event());
+      expect(messages).toHaveLength(1);
+      stopAgain();
+      delayRemoval = false;
+      finishRemovals.splice(0).forEach((finish) => finish());
+      await Promise.resolve();
     });
   });
 
