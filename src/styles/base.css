@@ -13,6 +13,10 @@
   --button-font-weight: 800;
 }
 
+.sheet__scroll form {
+   grid-template-columns: 1fr !important;
+}
+
 body {
   margin: 0;
   background: var(--bungalow-color-canvas);
