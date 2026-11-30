@@ -1,4 +1,5 @@
 import { trackWrite } from "../navigation/writeActivity";
+import { recordDiagnostic } from "../hermes/diagnostics";
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
@@ -24,7 +25,18 @@ export function createSupabaseFetch(supabaseKey: string): typeof fetch {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
     // Writes show the loading bar (navigation/writeActivity.ts).
-    return trackWrite(method, url, fetch(input, { ...init, headers }));
+    const started = performance.now();
+    const request = fetch(input, { ...init, headers }).then(
+      (response) => {
+        recordDiagnostic({ time: new Date().toISOString(), transport: "Supabase", method, target: url, status: response.status, duration: performance.now() - started });
+        return response;
+      },
+      (error: unknown) => {
+        recordDiagnostic({ time: new Date().toISOString(), transport: "Supabase", method, target: url, status: null, duration: performance.now() - started });
+        throw error;
+      },
+    );
+    return trackWrite(method, url, request);
   };
 }
 

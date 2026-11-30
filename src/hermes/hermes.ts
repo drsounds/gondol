@@ -7,6 +7,7 @@ import type { InternalAppBundle } from "../apps/types";
 import { entitySectionSlug, entityTypeSlug, entityViewPath, registeredEntityTypes, type EntityType } from "../entities/uri";
 import { entityTypeFeature, getCurrentSite, siteAllowsApp, siteShowsType } from "../sites/sites";
 import { supabase } from "../supabase/client";
+import { recordDiagnostic } from "./diagnostics";
 import {
   hermesMethod,
   parseHermesUri,
@@ -323,6 +324,18 @@ function describeApp(uri: string, app: InternalAppBundle): HermesResponse {
  * goes through subscribeHermes() (or fetch, which streams).
  */
 export async function hermesRequest(request: HermesRequest): Promise<HermesResponse> {
+  const start = performance.now();
+  let status: number | null = null;
+  try {
+    const response = await dispatchHermesRequest(request);
+    status = response.status;
+    return response;
+  } finally {
+    recordDiagnostic({ time: new Date().toISOString(), transport: "Hermes", method: String(request.method ?? "GET").toUpperCase(), target: request.uri, status, duration: performance.now() - start });
+  }
+}
+
+async function dispatchHermesRequest(request: HermesRequest): Promise<HermesResponse> {
   const { uri } = request;
   const method = hermesMethod(request.method);
   if (!method) return problem(uri, 405, `Hermes has no method ${String(request.method)}`);
@@ -539,6 +552,21 @@ function watchEntities(userId: string, watch: EntityWatch): () => void {
  * HermesError (401, 404, …) like a request would.
  */
 export async function subscribeHermes(uri: string, listener: HermesListener): Promise<() => void> {
+  const start = performance.now();
+  try {
+    const stop = await subscribeHermesInternal(uri, (message) => {
+      recordDiagnostic({ time: new Date().toISOString(), transport: "Hermes", method: message.method, target: message.uri, status: null, duration: 0 });
+      listener(message);
+    });
+    recordDiagnostic({ time: new Date().toISOString(), transport: "Hermes", method: "SUB", target: uri, status: 200, duration: performance.now() - start });
+    return stop;
+  } catch (error) {
+    recordDiagnostic({ time: new Date().toISOString(), transport: "Hermes", method: "SUB", target: uri, status: error instanceof HermesError ? error.status : null, duration: performance.now() - start });
+    throw error;
+  }
+}
+
+async function subscribeHermesInternal(uri: string, listener: HermesListener): Promise<() => void> {
   const userId = await signedIn();
   if (!userId) throw new HermesError("Sign in first", 401, uri);
   const { topic, target, entityId } = await topicOf(uri);
