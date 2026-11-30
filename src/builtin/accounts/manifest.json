@@ -28,6 +28,15 @@
           "keywords": ["accounts", "oauth", "github", "connections"]
         }
       ]
+    },
+    {
+      "id": "developer",
+      "name": { "en": "Developer", "sv": "Utvecklare" },
+      "description": { "en": "Developer mode and the communication debugger", "sv": "Utvecklarläge och kommunikationsfelsökaren" },
+      "path": "developer",
+      "iconName": "chip",
+      "developerOnly": true,
+      "actions": []
     }
   ]
 }

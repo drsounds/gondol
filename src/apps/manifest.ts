@@ -121,6 +121,7 @@ export const manifestFeatureSchema = z
     path: z.string().regex(/^[\w\-./]+$/, "a path without the leading /"),
     aliases: z.array(z.string()).optional().meta({ description: "Other paths that open the feature." }),
     iconName: iconName.optional(),
+    developerOnly: z.boolean().optional().meta({ description: "Only in the menu while developer mode is on (still routable)." }),
     hiddenFromNav: z.boolean().optional().meta({ description: "Routable, but left out of the app's menu section." }),
     entityTypes: z
       .array(z.string())

@@ -210,6 +210,7 @@ export function defineApp(definition: AppDefinition): InternalAppBundle {
       path: feature.path,
       aliases: feature.aliases,
       hiddenFromNav: feature.hiddenFromNav,
+      developerOnly: feature.developerOnly,
       Page: lazy(async () => ({ default: await load() })),
       // No `actions` gets a default "Open …" palette action; an empty list means none.
       actions: feature.actions?.map(toAction),

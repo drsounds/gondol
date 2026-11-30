@@ -6,6 +6,7 @@ export const accountsApp = defineApp({
   manifest,
   pages: {
     accounts: () => import("./features/accounts/src/pages/AccountsPage").then((m) => m.AccountsPage),
+    developer: () => import("./features/developer/src/pages/DeveloperPage").then((m) => m.DeveloperPage),
   },
 });
 

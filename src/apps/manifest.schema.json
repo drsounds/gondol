@@ -157,6 +157,10 @@
             "type": "string",
             "minLength": 1
           },
+          "developerOnly": {
+            "description": "Only in the menu while developer mode is on (still routable).",
+            "type": "boolean"
+          },
           "hiddenFromNav": {
             "description": "Routable, but left out of the app's menu section.",
             "type": "boolean"
