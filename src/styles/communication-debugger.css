@@ -1,0 +1,116 @@
+.communication-debugger .sheet {
+  max-height: calc(100dvh - 2 * var(--bungalow-space-4));
+  max-width: min(56rem, calc(100vw - 2 * var(--bungalow-space-4)));
+  width: calc(100vw - 2 * var(--bungalow-space-4));
+}
+
+.communication-debugger__launcher {
+  bottom: calc(var(--bungalow-space-4) + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  right: var(--bungalow-space-4);
+  z-index: 10000;
+}
+
+.communication-debugger__panel {
+  display: grid;
+  gap: var(--bungalow-space-3);
+}
+
+.communication-debugger__notice {
+  color: var(--bungalow-color-muted);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.communication-debugger__links,
+.communication-debugger__tabs,
+.communication-debugger__actions,
+.communication-debugger__section-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bungalow-space-2);
+}
+
+.communication-debugger__links {
+  font-size: 0.8125rem;
+}
+
+.communication-debugger__links a {
+  color: var(--bungalow-color-ink);
+}
+
+.communication-debugger__form {
+  display: grid;
+  gap: var(--bungalow-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.communication-debugger__field {
+  display: grid;
+  font-size: 0.75rem;
+  font-weight: 700;
+  gap: var(--bungalow-space-1);
+  min-width: 0;
+}
+
+.communication-debugger__field textarea {
+  font: 400 0.875rem/1.4 var(--bungalow-font-sans);
+  height: auto;
+  min-height: 5rem;
+  padding: var(--bungalow-space-2) var(--bungalow-space-3);
+  resize: vertical;
+}
+
+.communication-debugger__actions {
+  align-self: end;
+  grid-column: 1 / -1;
+}
+
+.communication-debugger__results {
+  border-top: 1px solid var(--bungalow-color-border);
+  display: grid;
+  gap: var(--bungalow-space-2);
+  padding-top: var(--bungalow-space-3);
+}
+
+.communication-debugger__section-head {
+  justify-content: space-between;
+}
+
+.communication-debugger__section-head h3 {
+  margin: 0;
+}
+
+.communication-debugger__entries {
+  display: grid;
+  gap: var(--bungalow-space-2);
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.communication-debugger__entry {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.communication-debugger__entry small {
+  color: var(--bungalow-color-muted);
+}
+
+.communication-debugger__bar {
+  background: var(--bungalow-color-primary);
+  border-radius: var(--bungalow-radius-pill);
+  height: 3px;
+  margin-top: var(--bungalow-space-1);
+}
+
+.communication-debugger__output {
+  background: var(--bungalow-color-surface);
+  border-radius: var(--bungalow-radius-sm);
+  margin: 0;
+  max-height: 14rem;
+  overflow: auto;
+  padding: var(--bungalow-space-3);
+  white-space: pre-wrap;
+}
