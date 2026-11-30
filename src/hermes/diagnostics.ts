@@ -2,7 +2,7 @@ import { isDeveloperMode } from "../shell/developerMode";
 
 export type DiagnosticEntry = {
   time: string;
-  transport: "Hermes";
+  transport: "Hermes" | "Supabase";
   method: string;
   target: string;
   status: number | null;
