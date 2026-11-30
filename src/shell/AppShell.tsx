@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { CommunicationDebugger } from "./CommunicationDebugger";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { clearQueryCacheOnSignOut, persistQueryCache, restoreQueryCache } from "../navigation/queryCache";
@@ -515,6 +516,7 @@ export function AppShell({
 
       <ActionsPalette />
       <KeyboardShortcutsDialog />
+      <CommunicationDebugger />
     </main>
     </FeatureDotContext.Provider>
   );

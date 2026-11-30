@@ -66,8 +66,8 @@ function serveElectron(bridge: NonNullable<ReturnType<typeof electronHermesBridg
         }
       }
       bridge.end(request.id);
-    } catch (error) {
-      bridge.end(request.id, error instanceof Error ? error.message : String(error));
+    } catch {
+      bridge.end(request.id, controller.signal.aborted ? "Hermes request cancelled" : "Hermes request failed");
     } finally {
       running.delete(request.id);
     }
