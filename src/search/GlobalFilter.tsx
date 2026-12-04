@@ -76,7 +76,7 @@ export function GlobalFilterButtons({ onOpenPeriod, onOpenFilter }: { onOpenPeri
     <>
       <button
         type="button"
-        className="chrome-nav-btn chrome-nav-btn--home global-filter-btn"
+        className="chrome-nav-btn global-filter-btn"
         aria-label={periodActive ? t("period.buttonActive") : t("period.button")}
         title={t("period.button")}
         aria-haspopup="dialog"
@@ -88,7 +88,7 @@ export function GlobalFilterButtons({ onOpenPeriod, onOpenFilter }: { onOpenPeri
       </button>
       <button
         type="button"
-        className="chrome-nav-btn chrome-nav-btn--home global-filter-btn"
+        className="chrome-nav-btn global-filter-btn"
         aria-label={filterActive ? t("filter.buttonActive") : t("filter.button")}
         title={t("filter.button")}
         aria-haspopup="dialog"
