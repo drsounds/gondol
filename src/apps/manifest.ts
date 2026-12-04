@@ -330,6 +330,10 @@ export const manifestResolverSchema = z
       .optional()
       .meta({ description: "API fields the user fills in (a user agent, a language, a base URL, …), typed like app settings; `scope` is ignored." }),
     secrets: z.array(manifestResolverSecretSchema).optional().meta({ description: "API keys and other secrets, written only." }),
+    related: z
+      .array(z.string().regex(/^[a-z][a-z0-9_]*$/, "a relation name such as credit"))
+      .optional()
+      .meta({ description: "The relations its results list as `related` entities (`credit`: creators credited on the entity), which runs can sync." }),
     order: z.number().optional().meta({ description: "Position among the resolvers (ascending)." }),
   })
   .strict();

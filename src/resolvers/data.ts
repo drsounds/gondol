@@ -3,6 +3,7 @@ import { getSupabaseClient } from "../supabase/client";
 import { sessionUserId } from "../supabase/session";
 import type { AppSettingValue } from "../settings/schema";
 import { resolverService } from "./registry";
+import { syncRelatedEntities } from "./related";
 import {
   targetKey,
   type PreviousResolution,
@@ -13,6 +14,8 @@ import {
   type ResolverEntity,
   type ResolverExternalRefs,
   type ResolverFetchInit,
+  type ResolverRelated,
+  type ResolverSyncedItem,
 } from "./types";
 
 /** A user's set-up resolver (`entity_resolvers`). */
@@ -30,13 +33,17 @@ export type EntityResolverRow = {
   /** The secrets that are set (kept by set_entity_resolver_secret(); the values stay on the server). */
   secret_keys: string[];
   last_resolved_at: string | null;
+  /** Whether runs sync the related entities they find (creators credited on a release, …). */
+  sync_related: boolean;
   identifier: string | null;
   slug: string | null;
   created_at: string;
   updated_at: string;
 };
 
-export type EntityResolverWrite = Partial<Pick<EntityResolverRow, "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types">>;
+export type EntityResolverWrite = Partial<
+  Pick<EntityResolverRow, "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types" | "sync_related">
+>;
 
 /** One run of a resolver on one target of one entity (`entity_resolutions`). */
 export type EntityResolutionRow = {
@@ -62,6 +69,11 @@ export type EntityResolutionRow = {
   changes: Record<string, { from?: unknown; to?: unknown }>;
   changed: boolean;
   discovered: Partial<ResolverExternalRefs> | null;
+  /** The entities the source relates to this one (a release's artists, …). */
+  related: ResolverRelated[] | null;
+  /** What syncing them did, one answer per related entity; null while they haven't been synced. */
+  synced: ResolverSyncedItem[] | null;
+  synced_at: string | null;
   error: string | null;
   duration_ms: number | null;
   resolved_at: string;
@@ -73,12 +85,25 @@ type Row = Record<string, unknown>;
 type ResolversDatabase = {
   public: {
     Tables: {
-      entity_resolvers: { Row: EntityResolverRow; Insert: Row; Update: Row; Relationships: [] };
-      entity_resolutions: { Row: EntityResolutionRow; Insert: Row; Update: Row; Relationships: [] };
+      entity_resolvers: {
+        Row: EntityResolverRow;
+        Insert: Row;
+        Update: Row;
+        Relationships: [];
+      };
+      entity_resolutions: {
+        Row: EntityResolutionRow;
+        Insert: Row;
+        Update: Row;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
-      set_entity_resolver_secret: { Args: { p_resolver_id: string; p_key: string; p_value: string | null }; Returns: string[] };
+      set_entity_resolver_secret: {
+        Args: { p_resolver_id: string; p_key: string; p_value: string | null };
+        Returns: string[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -90,9 +115,9 @@ const db = () => getSupabaseClient<ResolversDatabase>();
 export const entityResolversKey = ["gondol", "resolvers", "rows"] as const;
 export const entityResolutionsKey = ["gondol", "resolvers", "resolutions"] as const;
 
-const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,identifier,slug,created_at,updated_at";
+const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,sync_related,identifier,slug,created_at,updated_at";
 const RESOLUTION_COLUMNS =
-  "id,user_id,resolver_id,app_id,resolver,entity_type,entity_id,target_key,external_uri,external_uri_type,external_id_type,external_id_label,external_id,status,revision,title,data,changes,changed,discovered,error,duration_ms,resolved_at,identifier,slug";
+  "id,user_id,resolver_id,app_id,resolver,entity_type,entity_id,target_key,external_uri,external_uri_type,external_id_type,external_id_label,external_id,status,revision,title,data,changes,changed,discovered,related,synced,synced_at,error,duration_ms,resolved_at,identifier,slug";
 
 /** `<app>.<resolver>` of a row, the key of its definition. */
 export const rowResolverKey = (row: Pick<EntityResolverRow, "app_id" | "resolver">) => `${row.app_id}.${row.resolver}`;
@@ -278,6 +303,8 @@ export async function runEntityResolution(options: {
     if (signal?.aborted) throw error;
     failure = errorMessage(error).slice(0, 2000);
   }
+  const related = result?.status === "resolved" && result.related?.length ? result.related.slice(0, MAX_RELATED) : null;
+  const synced = related && row.sync_related !== false ? await syncRelatedEntities(entity, related) : null;
   const { data, error } = await db()
     .from("entity_resolutions")
     .insert({
@@ -296,6 +323,9 @@ export async function runEntityResolution(options: {
       title: result?.title?.slice(0, 500) ?? null,
       data: result?.data ?? {},
       discovered: result?.discovered ?? null,
+      related,
+      synced,
+      synced_at: synced ? new Date().toISOString() : null,
       error: failure,
       duration_ms: Date.now() - started,
     })
@@ -305,11 +335,48 @@ export async function runEntityResolution(options: {
   return data as EntityResolutionRow;
 }
 
+/** Whether a run's sync made or linked anything (so every app's lists may have changed). */
+const changedRelated = (resolution: EntityResolutionRow) => (resolution.synced ?? []).some((item) => item.action === "created" || item.action === "linked");
+
+/** At most this many related entities are kept (and synced) per run. */
+export const MAX_RELATED = 200;
+
+/**
+ * Syncs a run's related entities (again, or for the first time when its resolver doesn't sync on
+ * its own) and records what it did on the run. Resolves to the updated run.
+ */
+export async function syncEntityResolution(resolution: EntityResolutionRow, entity: ResolverEntity): Promise<EntityResolutionRow> {
+  const synced = await syncRelatedEntities(entity, resolution.related ?? []);
+  const { data, error } = await db()
+    .from("entity_resolutions")
+    .update({ synced, synced_at: new Date().toISOString() })
+    .eq("id", resolution.id)
+    .select(RESOLUTION_COLUMNS)
+    .single();
+  if (error) throw error;
+  return data as EntityResolutionRow;
+}
+
+/** syncEntityResolution() as a mutation that refreshes the history. */
+export function useSyncEntityResolution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ resolution, entity }: { resolution: EntityResolutionRow; entity: ResolverEntity }) => syncEntityResolution(resolution, entity),
+    onSuccess: (saved) => {
+      if (changedRelated(saved)) void queryClient.invalidateQueries();
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: entityResolutionsKey }),
+  });
+}
+
 /** Runs resolutions and refreshes the history and the resolvers' "last resolved" afterwards. */
 export function useRunEntityResolution() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: runEntityResolution,
+    onSuccess: (saved) => {
+      if (changedRelated(saved)) void queryClient.invalidateQueries();
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: entityResolutionsKey });
       void queryClient.invalidateQueries({ queryKey: entityResolversKey });

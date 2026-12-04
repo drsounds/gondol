@@ -161,6 +161,7 @@ export function ResolverSheet({
   const [enabled, setEnabled] = useState(row?.enabled ?? true);
   const [settings, setSettings] = useState<Record<string, AppSettingValue | undefined>>(row?.settings ?? {});
   const [types, setTypes] = useState<string[] | null>(row?.entity_types ?? null);
+  const [syncRelated, setSyncRelated] = useState(row?.sync_related ?? true);
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [secretError, setSecretError] = useState<string | null>(null);
@@ -173,6 +174,7 @@ export function ResolverSheet({
     setEnabled(row.enabled);
     setSettings(row.settings ?? {});
     setTypes(row.entity_types ?? null);
+    setSyncRelated(row.sync_related ?? true);
   }, [row]);
 
   // A new resolver is named after its kind until the user names it.
@@ -198,6 +200,7 @@ export function ResolverSheet({
       enabled,
       settings: stored,
       entity_types: types && types.length ? types : null,
+      sync_related: syncRelated,
     });
     try {
       for (const key of removed) await setEntityResolverSecret(saved.id, key, null);
@@ -309,6 +312,12 @@ export function ResolverSheet({
           maxLength={200}
         />
         <Checkbox label={t("resolvers.enabled")} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        {definition?.related?.length ? (
+          <div className="stack">
+            <Checkbox label={t("resolvers.syncRelated")} checked={syncRelated} onChange={(e) => setSyncRelated(e.target.checked)} />
+            <p className="muted">{t("resolvers.syncRelatedHint")}</p>
+          </div>
+        ) : null}
         {declaredTypes.length > 1 ? (
           <div className="bungalow-field" role="group" aria-label={t("resolvers.entityTypes")}>
             <span className="bungalow-label">{t("resolvers.entityTypes")}</span>

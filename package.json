@@ -356,6 +356,7 @@
     "./resolvers/data": "./src/resolvers/data.ts",
     "./resolvers/menu": "./src/resolvers/menu.ts",
     "./resolvers/registry": "./src/resolvers/registry.ts",
+    "./resolvers/related": "./src/resolvers/related.ts",
     "./resolvers/types": "./src/resolvers/types.ts",
     "./runtime/build": {
       "types": "./src/runtime/build.d.mts",

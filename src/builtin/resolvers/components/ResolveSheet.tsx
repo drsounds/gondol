@@ -5,12 +5,29 @@ import { useI18n, type MessageKey } from "../../../i18n/i18n";
 import { EntitySheet } from "../../../entities/EntitySheet";
 import { entityExtensions } from "../../../entities/extensions";
 import { canonicalEntityUri } from "../../../entities/lookup";
-import { parseEntityUri } from "../../../entities/uri";
+import { entityViewPath, parseEntityUri } from "../../../entities/uri";
+import type { EntityType } from "../../../register";
 import { useNavigateKeepingSearch } from "../../../navigation/useEntityModal";
-import { rowResolverKey, useEntityResolutions, useRunEntityResolution, type EntityResolutionRow, type EntityResolverRow } from "../../../resolvers/data";
+import {
+  rowResolverKey,
+  useEntityResolutions,
+  useRunEntityResolution,
+  useSyncEntityResolution,
+  type EntityResolutionRow,
+  type EntityResolverRow,
+} from "../../../resolvers/data";
 import { closeResolveSheet, useApplicableResolvers, useResolveSheetEntity, type ResolveSheetEntity } from "../../../resolvers/menu";
 import { resolverService } from "../../../resolvers/registry";
-import { targetKey, type ResolutionTarget, type ResolverDefinition, type ResolverEntity, type ResolverExternalRefs } from "../../../resolvers/types";
+import {
+  targetKey,
+  type RelatedSyncAction,
+  type ResolutionTarget,
+  type ResolverRelated,
+  type ResolverSyncedItem,
+  type ResolverDefinition,
+  type ResolverEntity,
+  type ResolverExternalRefs,
+} from "../../../resolvers/types";
 import { useAppName, useEntityTypeName } from "./ResolverSheet";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? error ?? ""));
@@ -34,6 +51,16 @@ export function ResolutionStatusBadge({ status }: { status: EntityResolutionRow[
   return <Badge tone={tone}>{t(`resolvers.status.${status}` as MessageKey)}</Badge>;
 }
 
+/** "4 related · 2 created · 2 linked" for a run. */
+function relatedSummary(resolution: EntityResolutionRow, t: ReturnType<typeof useI18n>["t"]): string {
+  const counts = new Map<RelatedSyncAction, number>();
+  for (const item of resolution.synced ?? []) counts.set(item.action, (counts.get(item.action) ?? 0) + 1);
+  const parts = [`${resolution.related?.length ?? 0} ${t("resolvers.related").toLowerCase()}`];
+  if (!resolution.synced) parts.push(t("resolvers.notSynced").toLowerCase());
+  for (const [action, count] of counts) parts.push(`${count} ${t(`resolvers.sync.${action}` as MessageKey).toLowerCase()}`);
+  return parts.join(" · ");
+}
+
 /** The resolution's data and what changed, for a sheet's preview pane. */
 export function ResolutionPreview({ resolution, kindLabel }: { resolution: EntityResolutionRow | undefined; kindLabel: string }) {
   const { t, locale } = useI18n();
@@ -55,6 +82,7 @@ export function ResolutionPreview({ resolution, kindLabel }: { resolution: Entit
         {t("resolvers.revisionOn", { revision: resolution.revision, date: new Date(resolution.resolved_at).toLocaleString(locale) })}
       </p>
       {resolution.error ? <p className="muted">{resolution.error}</p> : null}
+      {resolution.related?.length ? <p className="muted">{relatedSummary(resolution, t)}</p> : null}
       {entries.length ? (
         <dl className="entity-preview__meta">
           {entries.slice(0, 24).map(([key, value]) => (
@@ -96,6 +124,57 @@ function newDiscoveries(resolution: EntityResolutionRow | undefined, refs: Resol
   };
 }
 
+const SYNC_TONES: Record<RelatedSyncAction, "success" | "info" | "default" | "warning" | "danger"> = {
+  created: "success",
+  linked: "info",
+  kept: "default",
+  skipped: "warning",
+  failed: "danger",
+};
+
+/** A run's related entities with what syncing them did (or nothing yet). */
+function relatedRows(resolution: EntityResolutionRow | undefined): { item: ResolverRelated; synced?: ResolverSyncedItem }[] {
+  const related = resolution?.related ?? [];
+  return related.map((item, index) => ({
+    item,
+    synced: resolution?.synced?.[index],
+  }));
+}
+
+/** What syncing a run's related entities did: the role and name, a badge per item and its entity. */
+export function RelatedSyncList({ resolution, onOpen }: { resolution: EntityResolutionRow; onOpen?: (uri: string) => void }) {
+  const { t } = useI18n();
+  const rows = relatedRows(resolution);
+  if (!rows.length) return null;
+  return (
+    <ul className="resolvers__related" data-row-list="off">
+      {rows.map(({ item, synced }, index) => {
+        const uri = synced?.uri;
+        return (
+          <li key={`${index}:${item.name}`} className="resolvers__related-item">
+            <span className="resolvers__target-text">
+              {uri && onOpen ? (
+                <button type="button" className="resolvers__link" onClick={() => onOpen(uri)}>
+                  {item.name}
+                </button>
+              ) : (
+                <span className="resolvers__target-title">{item.name}</span>
+              )}
+              <span className="muted">{[item.role, item.kind, ...(item.uris ?? []).map((u) => u.type)].filter(Boolean).join(" · ")}</span>
+              {synced?.message ? <span className="muted resolvers__mono">{synced.message}</span> : null}
+            </span>
+            {synced ? (
+              <Badge tone={SYNC_TONES[synced.action] ?? "default"}>{t(`resolvers.sync.${synced.action}` as MessageKey)}</Badge>
+            ) : (
+              <Badge tone="default">{t("resolvers.notSynced")}</Badge>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 interface TargetRow {
   row: EntityResolverRow;
   definition: ResolverDefinition;
@@ -128,6 +207,7 @@ export function ResolveSheet({ entity, onClose }: { entity: ResolveSheetEntity; 
   const applicable = useApplicableResolvers(type);
   const history = useEntityResolutions({ entityType: type ?? undefined, entityId: parsed?.entityId, limit: 100 }, !!parsed && !!canonical.data);
   const run = useRunEntityResolution();
+  const sync = useSyncEntityResolution();
   const [running, setRunning] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -163,6 +243,22 @@ export function ResolveSheet({ entity, onClose }: { entity: ResolveSheetEntity; 
       }
     }
     setRunning(null);
+  }
+
+  async function syncSelected() {
+    if (!resolverEntity || !selected) return;
+    try {
+      await sync.mutateAsync({ resolution: selected, entity: resolverEntity });
+    } catch {
+      // Shown under the related entities.
+    }
+  }
+
+  function openUri(uri: string) {
+    const target = parseEntityUri(uri);
+    if (!target) return;
+    onClose();
+    go(entityViewPath(target.entityType as EntityType, target.entityId));
   }
 
   async function addDiscoveries() {
@@ -267,6 +363,26 @@ export function ResolveSheet({ entity, onClose }: { entity: ResolveSheetEntity; 
                 </Button>
               </div>
             ) : null}
+          </section>
+        ) : null}
+
+        {selected?.related?.length ? (
+          <section className="stack">
+            <p className="form-section-title">{t("resolvers.related")}</p>
+            <p className="muted">
+              {selected.synced_at
+                ? t("resolvers.syncedOn", {
+                    date: new Date(selected.synced_at).toLocaleString(locale),
+                  })
+                : t("resolvers.relatedNotSynced")}
+            </p>
+            <RelatedSyncList resolution={selected} onOpen={openUri} />
+            {sync.error ? <Alert tone="danger">{errorText(sync.error)}</Alert> : null}
+            <div>
+              <Button type="button" size="sm" variant="outline" disabled={sync.isPending || !resolverEntity} onClick={() => void syncSelected()}>
+                {sync.isPending ? t("resolvers.syncing") : selected.synced_at ? t("resolvers.syncAgain") : t("resolvers.syncNow")}
+              </Button>
+            </div>
           </section>
         ) : null}
 

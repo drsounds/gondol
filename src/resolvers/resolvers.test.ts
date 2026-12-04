@@ -3,6 +3,7 @@ import { parseManifest } from "../apps/manifest";
 import { BaseEntityResolver, declaredTargets, resolvesEntityType } from "./BaseEntityResolver";
 import { resolverDefinition, resolverResolutions } from "./registry";
 import { targetKey, type ResolveResult } from "./types";
+import { syncRelatedEntities, type RelatedSyncer } from "./related";
 import { fillSecrets, hostAllowed, outgoingHeaders, placeholderKeys, redactSecrets, urlProblem } from "../../supabase/functions/_shared/resolverProxy";
 
 const baseManifest = {
@@ -138,5 +139,75 @@ describe("the entity-resolver function's checks", () => {
 
   test("secrets echoed back are redacted", () => {
     expect(redactSecrets('{"key":"s3cr3t-value"}', { token: "s3cr3t-value" })).toBe('{"key":"[secret]"}');
+  });
+});
+
+describe("syncRelatedEntities", () => {
+  const entity = {
+    uri: "spacify:release:1",
+    type: "release",
+    id: "1",
+    name: "Album",
+  };
+  const artist = {
+    relation: "credit",
+    type: "creator",
+    role: "performer",
+    name: "Band",
+    uris: [{ type: "Discogs", value: "https://www.discogs.com/artist/1" }],
+  };
+  const label = { relation: "label", type: "label", name: "Label" };
+
+  test("hands each item to the syncer that handles it and keeps the order", async () => {
+    const seen: string[] = [];
+    const credits: RelatedSyncer = {
+      relations: ["credit"],
+      types: ["creator"],
+      sync: async (_e, items) => {
+        seen.push(...items.map((i) => i.name));
+        return items.map((i) => ({
+          relation: i.relation,
+          type: i.type,
+          role: i.role,
+          name: i.name,
+          action: "created" as const,
+          uri: "spacify:creator:9",
+        }));
+      },
+    };
+    const done = await syncRelatedEntities(entity, [label, artist], [credits]);
+    expect(seen).toEqual(["Band"]);
+    expect(done.map((d) => d.action)).toEqual(["skipped", "created"]);
+    expect(done[1].uri).toBe("spacify:creator:9");
+  });
+
+  test("marks a syncer's items failed when it throws, and respects entity types", async () => {
+    const broken: RelatedSyncer = {
+      relations: ["credit"],
+      sync: async () => {
+        throw new Error("boom");
+      },
+    };
+    expect((await syncRelatedEntities(entity, [artist], [broken]))[0]).toMatchObject({ action: "failed", message: "boom" });
+    const booksOnly: RelatedSyncer = {
+      relations: ["credit"],
+      entityTypes: ["book"],
+      sync: async () => [],
+    };
+    expect((await syncRelatedEntities(entity, [artist], [booksOnly]))[0].action).toBe("skipped");
+  });
+
+  test("manifests declare the relations a resolver syncs", () => {
+    const manifest = parseManifest({
+      ...baseManifest,
+      resolvers: [{ ...wikidata, related: ["credit"] }],
+    });
+    expect(resolverDefinition("creators", manifest.resolvers![0]).related).toEqual(["credit"]);
+    expect(() =>
+      parseManifest({
+        ...baseManifest,
+        resolvers: [{ ...wikidata, related: ["Credit!"] }],
+      }),
+    ).toThrow();
   });
 });
