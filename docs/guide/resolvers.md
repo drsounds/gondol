@@ -95,7 +95,7 @@ An app built by hand (not with defineApp) adds `resolverResolutions(manifest.id,
 | `settings` | The user's API fields, with the manifest's defaults filled in. |
 | `secretKeys` | Which secrets the user has set. |
 | `previous` | The last successful run on this target (revision, data, date), e.g. to keep what didn't change. |
-| `fetch(url, init)` | `fetch()` through the server. `{{secret.<key>}}` in the URL, a header value or a string body is replaced there with the user's secret: `fetch(url, { headers: { Authorization: "Discogs token={{secret.token}}" } })`. Resolves to a `Response` with the upstream's status. |
+| `fetch(url, init)` | `fetch()` through the server. <code v-pre>{{secret.&lt;key&gt;}}</code> in the URL, a header value or a string body is replaced there with the user's secret: <code v-pre>fetch(url, { headers: { Authorization: "Discogs token={{secret.token}}" } })</code>. Resolves to a `Response` with the upstream's status. |
 
 It answers `{ status: "resolved" | "not_found", externalUri?, title?, data?, discovered? }`. `data` is
 JSON, flattened to the fields worth keeping: each run is compared with the previous one key by key.
