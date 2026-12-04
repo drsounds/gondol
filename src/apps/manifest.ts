@@ -299,6 +299,16 @@ export const manifestResolverSecretSchema = z
  * (usually extending BaseEntityResolver). Users set one up (its `fields` and `secrets`) as an
  * `entity_resolvers` row from the app's settings; every run is an `entity_resolutions` row.
  */
+export const manifestResolverConstraintSchema = z
+  .object({
+    key: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, "a key such as publisher"),
+    type: z.enum(["text", "range"]).meta({ description: "`text`: the result must contain one of the user's values; `range`: a number between the user's from and to." }),
+    label: localized,
+    description: localized.optional(),
+    entityTypes: z.array(z.string().min(1)).optional().meta({ description: "The entity types it applies to; every type the resolver resolves when left out." }),
+  })
+  .strict();
+
 export const manifestResolverSchema = z
   .object({
     id,
@@ -334,6 +344,14 @@ export const manifestResolverSchema = z
       .array(z.string().regex(/^[a-z][a-z0-9_]*$/, "a relation name such as credit"))
       .optional()
       .meta({ description: "The relations its results list as `related` entities (`credit`: creators credited on the entity), which runs can sync." }),
+    constraints: z
+      .array(manifestResolverConstraintSchema)
+      .optional()
+      .meta({ description: "What the user can narrow its results by (a publisher, a label, a year range, …); results report matching `facets`." }),
+    searchTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "Entity types its `search()` finds, shown on the search page for the user to import." }),
     order: z.number().optional().meta({ description: "Position among the resolvers (ascending)." }),
   })
   .strict();
@@ -443,6 +461,11 @@ export const appManifestSchema = z
         if (keys.has(field.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "fields", f, "key"], message: `duplicate field key "${field.key}"` });
         keys.add(field.key);
       }
+      const constraints = new Set<string>();
+      for (const [c, constraint] of (resolver.constraints ?? []).entries()) {
+        if (constraints.has(constraint.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "constraints", c, "key"], message: `duplicate constraint key "${constraint.key}"` });
+        constraints.add(constraint.key);
+      }
       const secrets = new Set<string>();
       for (const [k, secret] of (resolver.secrets ?? []).entries()) {
         if (secrets.has(secret.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "secrets", k, "key"], message: `duplicate secret key "${secret.key}"` });
@@ -481,6 +504,7 @@ export type ManifestMediaTypeEntry = z.infer<typeof manifestMediaTypeSchema>;
 export type ManifestPlayer = z.infer<typeof manifestPlayerSchema>;
 export type ManifestPlayable = z.infer<typeof manifestPlayableSchema>;
 export type ManifestResolver = z.infer<typeof manifestResolverSchema>;
+export type ManifestResolverConstraint = z.infer<typeof manifestResolverConstraintSchema>;
 export type ManifestResolverSecret = z.infer<typeof manifestResolverSecretSchema>;
 
 /** Validates a manifest.json, throwing an error that names the app and every problem. */

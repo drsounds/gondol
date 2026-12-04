@@ -101,3 +101,39 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.resolvers__range {
+  display: grid;
+  gap: var(--bungalow-space-2);
+  grid-template-columns: 1fr 1fr;
+}
+
+/* A hit from an external source on the search page (not yet an entity). */
+.resolvers__hit {
+  align-items: center;
+  display: flex;
+  gap: var(--bungalow-space-3);
+  padding: var(--bungalow-space-2);
+}
+
+.resolvers__hit .search-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.resolvers__hit a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.resolvers__hit a:hover {
+  text-decoration: underline;
+}
+
+.resolvers__hit-image {
+  border-radius: 4px;
+  flex: none;
+  height: 3rem;
+  object-fit: cover;
+  width: 3rem;
+}

@@ -2936,6 +2936,81 @@
               "pattern": "^[a-z][a-z0-9_]*$"
             }
           },
+          "constraints": {
+            "description": "What the user can narrow its results by (a publisher, a label, a year range, …); results report matching `facets`.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9_]*$"
+                },
+                "type": {
+                  "description": "`text`: the result must contain one of the user's values; `range`: a number between the user's from and to.",
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "range"
+                  ]
+                },
+                "label": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "description": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "entityTypes": {
+                  "description": "The entity types it applies to; every type the resolver resolves when left out.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "searchTypes": {
+            "description": "Entity types its `search()` finds, shown on the search page for the user to import.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "order": {
             "description": "Position among the resolvers (ascending).",
             "type": "number"
