@@ -50,6 +50,8 @@ A manifest's `resolvers` lists what the app brings:
 | `fields` | API fields the user fills in, typed like [app settings](./settings.md) (`select`, `checkbox`, `checkboxes`, `text`, `string`, `number`). `scope` is ignored: they belong to the user's resolver. |
 | `secrets` | API keys and other secrets (`key`, `label`, `description`, `required`). Only ever written; never read back by the browser. |
 | `related` | The relations its results list as related entities (`credit`, …), which runs can sync (see below). |
+| `constraints` | What the user can narrow its results by (see [Constraints](#constraints)). |
+| `searchTypes` | The entity types its `search()` finds (see [Searching a source](#searching-a-source)). |
 
 ## Implementing it
 
@@ -96,6 +98,7 @@ An app built by hand (not with defineApp) adds `resolverResolutions(manifest.id,
 | `settings` | The user's API fields, with the manifest's defaults filled in. |
 | `secretKeys` | Which secrets the user has set. |
 | `previous` | The last successful run on this target (revision, data, date), e.g. to keep what didn't change. |
+| `constraints` | The user's [constraints](#constraints) that apply to the entity's type. |
 | `fetch(url, init)` | `fetch()` through the server. <code v-pre>{{secret.&lt;key&gt;}}</code> in the URL, a header value or a string body is replaced there with the user's secret: <code v-pre>fetch(url, { headers: { Authorization: "Discogs token={{secret.token}}" } })</code>. Resolves to a `Response` with the upstream's status. |
 
 It answers `{ status: "resolved" | "not_found", externalUri?, title?, data?, discovered? }`. `data` is
@@ -139,6 +142,76 @@ items `failed`. A user's resolver syncs on every run while its "Sync related ent
 (`sync_related`, shown for resolvers that declare `related`); otherwise "Sync related entities" in the
 "Resolve…" sheet does it for the selected run. The run keeps `related` and what was `synced`.
 
+A related item may also carry `data`, whatever else its syncer needs, e.g. values to fill the
+resolved entity's empty fields with.
+
+## Constraints
+
+A user can narrow what a resolver accepts: only some publishers, a label, a range of years. The
+resolver declares what can be narrowed:
+
+```json
+"constraints": [
+  { "key": "publisher", "type": "text", "label": { "en": "Publisher" }, "entityTypes": ["book"] },
+  { "key": "year", "type": "range", "label": { "en": "Year" } }
+]
+```
+
+A `text` constraint is a list of values, one of which the result's value must contain (whatever
+the case); a `range` is a number between an optional `min` and `max`. `entityTypes` limits one to
+some types. The resolver's sheet shows them, and the user's values are kept in
+`entity_resolvers.constraints`.
+
+A result reports its values as `facets`, by the same keys:
+
+```ts
+return { status: "resolved", title, data, facets: { publisher: ["Polar"], year: 1976 } };
+```
+
+Gondol checks every resolved run against them: one that fails, or lacks the facet, is recorded as
+`not_found` with the failed keys in `error`, and nothing of it is synced. Search hits are checked
+the same way. A resolver may also read `context.constraints` to ask its source for less, or to pick
+among several matches (`failedConstraints()`, `gondol/resolvers/constraints`).
+
+## Searching a source
+
+A resolver with `searchTypes` in its manifest and a `search()` method is also asked about the
+search page's query, and `/search` lists what it finds under the user's own results, a section per
+set-up resolver (the resolvers app answers the shell's `searchSectionsHook`). The resolver's "Search
+this source" switch (`entity_resolvers.search_enabled`) turns it off. Queries shorter than three
+characters aren't sent.
+
+```ts
+async search({ query, types, limit, constraints, fetch }: SearchContext): Promise<ResolverSearchHit[]> {
+  return [{
+    type: "book",
+    title: "…",
+    subtitle: "Author · 1945",
+    externalUri: { type: "Libris", value: "https://libris.kb.se/…" },
+    refs: { ids: [{ type: "isbn", label: "", value: "9789129697704" }] },
+    data: { /* what the importer needs */ },
+    facets: { year: 1945 },
+  }];
+}
+```
+
+**Add** on a hit imports it: the app that owns the type answers `externalImportHook`
+(`gondol/resolvers/search`) with an importer, which finds the user's entity with the hit's address
+or ids, else makes one, and keeps those refs on it:
+
+```ts
+externalImportResolution({ types: ["book"], import: async (hit) => ({ uri: "spacify:book:…", created: true }) });
+```
+
+Gondol then resolves the new entity by the hit's address with the same resolver, so related
+entities are synced like on any run, and opens it. Hits of types nothing imports aren't asked for.
+`<ExternalResults query type onOpenUri resolverKeys />`
+(`gondol/builtin/resolvers/components/ExternalResults`) draws the same sections elsewhere, e.g. on a
+page of a source's own.
+
+An app adds its own part to the search page by answering `searchSectionsHook`
+(`gondol/apps/shellHooks`).
+
 ## Setting one up
 
 Every app that brings resolvers gets a "Entity resolvers" section in its settings (Account › App
@@ -164,7 +237,7 @@ from code.
 
   | Table | |
   | --- | --- |
-  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `sync_related` boolean (default true), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
+  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `sync_related` boolean (default true), `constraints` jsonb (default `{}`), `search_enabled` boolean (default true), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
   | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
   | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `related`, `synced` and `synced_at` (the only columns the owner may update), `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
 

@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { defineHook } from "./contributions";
 import type { AppActionContext, AppLocaleString, IconName } from "./types";
 import type { EntityRoute } from "../entities/uri";
@@ -58,6 +59,22 @@ export interface SearchBrowseTile {
   order?: number;
 }
 export const searchBrowseHook = defineHook<SearchBrowseTile>("gondol.searchBrowse");
+
+/** A part of the search page under the results, drawn once something is typed. */
+export interface SearchSection {
+  id: string;
+  Component: ComponentType<SearchSectionProps>;
+  /** Position among the sections (ascending). */
+  order?: number;
+}
+export interface SearchSectionProps {
+  /** The query, after typing paused. */
+  query: string;
+  /** The entity type the results are narrowed to, or null. */
+  type: string | null;
+  onOpenUri: (uri: string) => void;
+}
+export const searchSectionsHook = defineHook<SearchSection>("gondol.searchSections");
 
 /** An entity type an app owns: its addresses, where its rows live, its tile art. */
 export interface EntityTypeContribution {

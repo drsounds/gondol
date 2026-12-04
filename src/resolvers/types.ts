@@ -1,6 +1,6 @@
 import type { AppSetting, AppSettingValue } from "../settings/schema";
 import type { AppLocaleString } from "../apps/types";
-import type { ManifestResolverSecret } from "../apps/manifest";
+import type { ManifestResolverConstraint, ManifestResolverSecret } from "../apps/manifest";
 
 /**
  * Entity resolvers: services apps implement to look an entity up in an external source (Wikidata,
@@ -40,8 +40,24 @@ export interface ResolverDefinition {
   secrets: ManifestResolverSecret[];
   /** The relations its results list as `related` entities (`credit`, …). */
   related?: string[];
+  /** What the user can narrow its results by (./constraints.ts). */
+  constraints?: ManifestResolverConstraint[];
+  /** Entity types its `search()` finds (./search.ts). */
+  searchTypes?: string[];
   order?: number;
 }
+
+/** A `range` constraint's value: either end may be open. */
+export interface ResolverRange {
+  min?: number;
+  max?: number;
+}
+
+/** The user's constraints on a resolver, by the manifest's keys: any of the texts, or a range. */
+export type ResolverConstraintValues = Record<string, string[] | ResolverRange>;
+
+/** What a result says about itself for constraints to be checked against, by constraint key. */
+export type ResolverFacets = Record<string, string | number | (string | number)[]>;
 
 /** An external identifier on an entity (ISBN, ISRC, …, or a custom one with its own label). */
 export interface ResolverExternalId {
@@ -111,6 +127,11 @@ export interface ResolveContext {
   /** The last successful run of this resolver on this target, if any. */
   previous: PreviousResolution | null;
   /**
+   * The user's constraints that apply to the entity's type. Use them to ask the source for less or
+   * to pick among several matches; a result outside them is dropped anyway (see `facets`).
+   */
+  constraints: ResolverConstraintValues;
+  /**
    * fetch() through the server: `{{secret.<key>}}` in the URL, a header value or a string body is
    * replaced there with the user's secret. Only HTTPS hosts the manifest declares are reached.
    */
@@ -149,6 +170,8 @@ export interface ResolveResult {
    * makes the missing ones and links them (e.g. as creator credits); what it did is kept on the run.
    */
   related?: ResolverRelated[];
+  /** The result's values for the resolver's constraints; a missing one fails its constraint. */
+  facets?: ResolverFacets;
 }
 
 /** An entity the source relates to the one being resolved. */
@@ -165,6 +188,8 @@ export interface ResolverRelated {
   /** External URIs that identify it (matched against the user's entities, and added to new ones). */
   uris?: ResolverExternalUri[];
   ids?: ResolverExternalId[];
+  /** What else the syncing app needs, e.g. the values to fill an entity's empty fields with. */
+  data?: Record<string, unknown>;
 }
 
 export const RELATED_SYNC_ACTIONS = ["created", "linked", "kept", "skipped", "failed"] as const;
@@ -196,7 +221,41 @@ export interface EntityResolverService {
   /** Looks one target up. Throw to record a failed run (the message is kept). */
   resolve(context: ResolveContext): Promise<ResolveResult>;
   /** Optionally checks the user's fields and secrets ("Test" in the resolver's sheet). */
-  test?(context: Omit<ResolveContext, "entity" | "target" | "refs" | "previous">): Promise<void>;
+  test?(context: Omit<ResolveContext, "entity" | "target" | "refs" | "previous" | "constraints">): Promise<void>;
+  /** Optionally searches the source for entities of the manifest's `searchTypes`. */
+  search?(context: SearchContext): Promise<ResolverSearchHit[]>;
+}
+
+/** What a resolver gets to search its source. */
+export interface SearchContext {
+  query: string;
+  /** The entity types wanted: some of the manifest's `searchTypes`. */
+  types: string[];
+  /** At most this many hits per type are wanted. */
+  limit: number;
+  settings: Record<string, AppSettingValue | undefined>;
+  secretKeys: string[];
+  /** All of the user's constraints; apply those of each hit's type (constraintsFor()). */
+  constraints: ResolverConstraintValues;
+  fetch: ResolveContext["fetch"];
+  signal?: AbortSignal;
+}
+
+/** Something a resolver's search found in its source. */
+export interface ResolverSearchHit {
+  /** The entity type it would be imported as. */
+  type: string;
+  title: string;
+  /** Who made it, when, … */
+  subtitle?: string;
+  imageUrl?: string;
+  /** Its address in the source: kept on the imported entity, and what it is then resolved by. */
+  externalUri: ResolverExternalUri;
+  /** Its other identifiers there. */
+  refs?: Partial<ResolverExternalRefs>;
+  /** What the importing app needs to make the entity. */
+  data?: Record<string, unknown>;
+  facets?: ResolverFacets;
 }
 
 /** The code of an app's manifest `resolvers`, by resolver id (defineApp's `resolvers`). */

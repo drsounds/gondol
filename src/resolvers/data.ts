@@ -3,6 +3,7 @@ import { getSupabaseClient } from "../supabase/client";
 import { sessionUserId } from "../supabase/session";
 import type { AppSettingValue } from "../settings/schema";
 import { resolverService } from "./registry";
+import { constraintsFor, failedConstraints } from "./constraints";
 import { syncRelatedEntities } from "./related";
 import {
   targetKey,
@@ -10,6 +11,7 @@ import {
   type ResolutionStatus,
   type ResolutionTarget,
   type ResolveResult,
+  type ResolverConstraintValues,
   type ResolverDefinition,
   type ResolverEntity,
   type ResolverExternalRefs,
@@ -33,6 +35,10 @@ export type EntityResolverRow = {
   /** The secrets that are set (kept by set_entity_resolver_secret(); the values stay on the server). */
   secret_keys: string[];
   last_resolved_at: string | null;
+  /** What its results are narrowed to, by the manifest's constraint keys. */
+  constraints: ResolverConstraintValues;
+  /** Whether its source is searched from the search page. */
+  search_enabled: boolean;
   /** Whether runs sync the related entities they find (creators credited on a release, …). */
   sync_related: boolean;
   identifier: string | null;
@@ -42,7 +48,7 @@ export type EntityResolverRow = {
 };
 
 export type EntityResolverWrite = Partial<
-  Pick<EntityResolverRow, "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types" | "sync_related">
+  Pick<EntityResolverRow, "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types" | "sync_related" | "constraints" | "search_enabled">
 >;
 
 /** One run of a resolver on one target of one entity (`entity_resolutions`). */
@@ -115,7 +121,7 @@ const db = () => getSupabaseClient<ResolversDatabase>();
 export const entityResolversKey = ["gondol", "resolvers", "rows"] as const;
 export const entityResolutionsKey = ["gondol", "resolvers", "resolutions"] as const;
 
-const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,sync_related,identifier,slug,created_at,updated_at";
+const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,sync_related,constraints,search_enabled,identifier,slug,created_at,updated_at";
 const RESOLUTION_COLUMNS =
   "id,user_id,resolver_id,app_id,resolver,entity_type,entity_id,target_key,external_uri,external_uri_type,external_id_type,external_id_label,external_id,status,revision,title,data,changes,changed,discovered,related,synced,synced_at,error,duration_ms,resolved_at,identifier,slug";
 
@@ -286,6 +292,7 @@ export async function runEntityResolution(options: {
   const started = Date.now();
   let result: ResolveResult | null = null;
   let failure: string | null = null;
+  const constraints = constraintsFor(service.definition, row.constraints, entity.type);
   try {
     const missing = missingSecrets(service.definition, row);
     if (missing.length) throw new Error(`Set ${missing.join(", ")} in the resolver first`);
@@ -296,12 +303,21 @@ export async function runEntityResolution(options: {
       settings: resolverSettings(service.definition, row),
       secretKeys: row.secret_keys ?? [],
       previous: await previousResolution(row, entity, key),
+      constraints,
       fetch: resolverFetch(row.id, signal),
       signal,
     });
   } catch (error) {
     if (signal?.aborted) throw error;
     failure = errorMessage(error).slice(0, 2000);
+  }
+  // A match outside the user's constraints is not one: nothing of it is kept or synced.
+  if (result?.status === "resolved") {
+    const outside = failedConstraints(constraints, result.facets);
+    if (outside.length) {
+      result = { status: "not_found" };
+      failure = `Outside the resolver's constraints: ${outside.join(", ")}`;
+    }
   }
   const related = result?.status === "resolved" && result.related?.length ? result.related.slice(0, MAX_RELATED) : null;
   const synced = related && row.sync_related !== false ? await syncRelatedEntities(entity, related) : null;

@@ -17,7 +17,9 @@ import {
   type EntityResolverRow,
 } from "../../../resolvers/data";
 import { entityResolversKey } from "../../../resolvers/data";
-import type { ResolverDefinition } from "../../../resolvers/types";
+import { constraintsFor } from "../../../resolvers/constraints";
+import type { ResolverConstraintValues, ResolverDefinition, ResolverRange } from "../../../resolvers/types";
+import type { ManifestResolverConstraint } from "../../../apps/manifest";
 import { useQueryClient } from "@tanstack/react-query";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? error ?? ""));
@@ -126,7 +128,52 @@ function FieldInput({ field, value, onChange }: { field: AppSetting; value: AppS
   }
 }
 
+/** One constraint: texts one per line (any of them), or a from–to range. */
+function ConstraintInput({ constraint, value, onChange }: { constraint: ManifestResolverConstraint; value: string[] | ResolverRange | undefined; onChange: (value: string[] | ResolverRange) => void }) {
+  const { t, locale } = useI18n();
+  const label = getLocalizedText(constraint.label, locale);
+  const hint = constraint.description ? getLocalizedText(constraint.description, locale) : undefined;
+  if (constraint.type === "range") {
+    const range = value && !Array.isArray(value) ? value : {};
+    const set = (end: "min" | "max", text: string) => onChange({ ...range, [end]: text.trim() === "" ? undefined : Number(text) });
+    return (
+      <div className="bungalow-field" role="group" aria-label={label}>
+        <span className="bungalow-label">{label}</span>
+        <div className="resolvers__range">
+          <Input label={t("resolvers.from")} type="number" value={range.min ?? ""} onChange={(e) => set("min", e.target.value)} />
+          <Input label={t("resolvers.to")} type="number" value={range.max ?? ""} onChange={(e) => set("max", e.target.value)} />
+        </div>
+        {hint ? <span className="bungalow-help">{hint}</span> : null}
+      </div>
+    );
+  }
+  const id = `resolver-constraint-${constraint.key}`;
+  return (
+    <div className="bungalow-field">
+      <label className="bungalow-label" htmlFor={id}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        className="bungalow-input form-textarea"
+        rows={2}
+        maxLength={4000}
+        value={Array.isArray(value) ? value.join("\n") : ""}
+        onChange={(e) => onChange(e.target.value.split("\n"))}
+      />
+      <span className="bungalow-help">{[hint, t("resolvers.constraintTextHint")].filter(Boolean).join(" ")}</span>
+    </div>
+  );
+}
+
 type Probe = { state: "idle" } | { state: "testing" } | { state: "ok" } | { state: "failed"; error: string };
+
+/** The declared constraints with something in them, as they are saved. */
+function storedConstraints(definition: ResolverDefinition, values: ResolverConstraintValues): ResolverConstraintValues {
+  // Every constraint whatever types it applies to: only empty values go.
+  const every = (definition.constraints ?? []).map((constraint) => ({ ...constraint, entityTypes: undefined }));
+  return constraintsFor({ constraints: every }, values, "");
+}
 
 /**
  * The routed sheet of one of the user's entity resolvers (`/entity-resolvers/new` and
@@ -162,6 +209,8 @@ export function ResolverSheet({
   const [settings, setSettings] = useState<Record<string, AppSettingValue | undefined>>(row?.settings ?? {});
   const [types, setTypes] = useState<string[] | null>(row?.entity_types ?? null);
   const [syncRelated, setSyncRelated] = useState(row?.sync_related ?? true);
+  const [searchEnabled, setSearchEnabled] = useState(row?.search_enabled ?? true);
+  const [constraints, setConstraints] = useState<ResolverConstraintValues>(row?.constraints ?? {});
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [secretError, setSecretError] = useState<string | null>(null);
@@ -175,6 +224,8 @@ export function ResolverSheet({
     setSettings(row.settings ?? {});
     setTypes(row.entity_types ?? null);
     setSyncRelated(row.sync_related ?? true);
+    setSearchEnabled(row.search_enabled ?? true);
+    setConstraints(row.constraints ?? {});
   }, [row]);
 
   // A new resolver is named after its kind until the user names it.
@@ -201,6 +252,8 @@ export function ResolverSheet({
       settings: stored,
       entity_types: types && types.length ? types : null,
       sync_related: syncRelated,
+      search_enabled: searchEnabled,
+      constraints: storedConstraints(definition, constraints),
     });
     try {
       for (const key of removed) await setEntityResolverSecret(saved.id, key, null);
@@ -268,6 +321,20 @@ export function ResolverSheet({
                   : t("resolvers.noKeys")}
               </dd>
             </div>
+            {definition?.constraints?.length ? (
+              <div>
+                <dt>{t("resolvers.constraints")}</dt>
+                <dd>
+                  {Object.entries(storedConstraints(definition, constraints))
+                    .map(([key, value]) => {
+                      const constraint = definition.constraints?.find((c) => c.key === key);
+                      const text = Array.isArray(value) ? value.join(", ") : `${value.min ?? "…"}–${value.max ?? "…"}`;
+                      return `${constraint ? getLocalizedText(constraint.label, locale) : key}: ${text}`;
+                    })
+                    .join(" · ") || t("resolvers.noConstraints")}
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt>{t("resolvers.status")}</dt>
               <dd>{enabled ? t("resolvers.on") : t("resolvers.off")}</dd>
@@ -318,6 +385,12 @@ export function ResolverSheet({
             <p className="muted">{t("resolvers.syncRelatedHint")}</p>
           </div>
         ) : null}
+        {definition?.searchTypes?.length ? (
+          <div className="stack">
+            <Checkbox label={t("resolvers.searchEnabled")} checked={searchEnabled} onChange={(e) => setSearchEnabled(e.target.checked)} />
+            <p className="muted">{t("resolvers.searchEnabledHint")}</p>
+          </div>
+        ) : null}
         {declaredTypes.length > 1 ? (
           <div className="bungalow-field" role="group" aria-label={t("resolvers.entityTypes")}>
             <span className="bungalow-label">{t("resolvers.entityTypes")}</span>
@@ -347,6 +420,21 @@ export function ResolverSheet({
             <p className="form-section-title">{t("resolvers.apiFields")}</p>
             {definition.fields.map((field) => (
               <FieldInput key={field.key} field={field} value={settings[field.key]} onChange={(value) => setSettings((s) => ({ ...s, [field.key]: value }))} />
+            ))}
+          </section>
+        ) : null}
+
+        {definition?.constraints?.length ? (
+          <section className="stack">
+            <p className="form-section-title">{t("resolvers.constraints")}</p>
+            <p className="muted">{t("resolvers.constraintsHint")}</p>
+            {definition.constraints.map((constraint) => (
+              <ConstraintInput
+                key={constraint.key}
+                constraint={constraint}
+                value={constraints[constraint.key]}
+                onChange={(value) => setConstraints((c) => ({ ...c, [constraint.key]: value }))}
+              />
             ))}
           </section>
         ) : null}

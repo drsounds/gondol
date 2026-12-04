@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ActionMenu } from "../../../../../../entities/ActionMenu";
@@ -14,7 +14,8 @@ import { useActiveBundles } from "../../../../../../apps/hooks";
 import { featureCapability } from "../../../../../../apps/registry";
 import { deactivateSearchField, searchFieldProps, useSearchFieldActive } from "../../../../../../search/searchFieldActive";
 import { toEntityUri, type EntityType } from "../../../../../../entities/uri";
-import type { SearchBrowseTile } from "../../../../../../apps/shellHooks";
+import { byOrder, searchSectionsHook, type SearchBrowseTile } from "../../../../../../apps/shellHooks";
+import { useResolutions } from "../../../../../../apps/contributions";
 
 interface Props {
   /** Opens an entity by its URI (the shell's resolver, which also handles shell-sheet types). */
@@ -84,6 +85,9 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
   const debouncedQ = useDebounced(q.trim(), 200);
   const [recent, setRecent] = useState<RecentItem[]>([]);
   const siteFilter = useSiteEntityFilter();
+  // What apps add under the results (e.g. the resolvers app's external sources).
+  const sectionAnswers = useResolutions(searchSectionsHook);
+  const sections = byOrder(sectionAnswers.map((a) => a.value));
   const siteShows = useSiteShows();
   useEffect(() => setRecent(readRecent()), []);
   // Recents of types the site leaves out stay stored (other sites may show them) but aren't listed.
@@ -239,6 +243,20 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
           ) : filtered.length > 0 ? (
             <AllResults results={filtered} onOpen={open} onShowType={(type) => setSearch({ type })} />
           ) : null}
+          {debouncedQ
+            ? sections.map(({ id, Component }) => (
+                <Suspense key={id} fallback={null}>
+                  <Component
+                    query={debouncedQ}
+                    type={typeFilter}
+                    onOpenUri={(uri) => {
+                      deactivateSearchField();
+                      onOpenUri(uri);
+                    }}
+                  />
+                </Suspense>
+              ))
+            : null}
         </>
       )}
     </div>

@@ -1,6 +1,9 @@
+import { answer } from "../../apps/contributions";
 import { defineApp, lazyWidget } from "../../apps/defineApp";
+import { searchSectionsHook } from "../../apps/shellHooks";
 import manifest from "./manifest.json";
 
+const ExternalResults = lazyWidget(() => import("./components/ExternalResults").then((m) => m.ExternalResults));
 const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").then((m) => m.ResolveSheetHost));
 
 /**
@@ -13,6 +16,7 @@ const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").th
  *   are the routed sheets. Each app's settings (AppSettingsPanel) lists its own resolvers too.
  * - "Resolve…" in an entity's "⋯" menu (ActionMenu adds it while a resolver runs on the type)
  *   opens a sheet that runs them on the entity's external URIs and ids and shows its history.
+ * - `/search` also lists what resolvers with a `search()` find in their sources, to import.
  * - `/entity-resolutions` is the history: every `entity_resolutions` row, with its revision and
  *   what changed.
  *
@@ -31,6 +35,8 @@ export const resolversApp = defineApp({
     // The "Resolve…" sheet, opened from any entity's "⋯" menu.
     overlayWidgets: [ResolveSheetHost],
   },
+  // What the user's resolvers find in their sources, under the search page's results.
+  resolutions: [answer(searchSectionsHook, { id: "resolvers.external", Component: ExternalResults })],
 });
 
 export default resolversApp;
