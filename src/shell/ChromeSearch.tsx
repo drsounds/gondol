@@ -82,7 +82,6 @@ export function ChromeSearchForm({ search }: { search: ChromeSearchState }) {
   const { t } = useI18n();
   return (
     <div style={{ display: "flex", alignItems: "center", flexDirection: 'row' }}>
-      <MusicNoteIcon className="chrome-bar__search-icon" />
       <form className="chrome-bar__search" role="search" onSubmit={search.submit}>
         <label className="chrome-bar__search-label">
           <SearchIcon className="chrome-bar__search-icon" />
