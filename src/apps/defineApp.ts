@@ -26,6 +26,8 @@ import type { Concept, ServiceDefinition } from "../services/concept";
 import { createSurfaceService } from "../playback/surfaceService";
 import { mediaContentTypeResolutions, type MediaPreviewProps } from "../media/contentTypes";
 import { playerResolutions, type PlayerFactories } from "../playback/manifestPlayers";
+import { resolverResolutions } from "../resolvers/registry";
+import type { ResolverFactories } from "../resolvers/types";
 import type { EntityType, MessageKey } from "../register";
 
 /**
@@ -70,6 +72,11 @@ export interface AppDefinition {
    * playback/player.ts's Player, usually extending BasePlayer) when the app comes on.
    */
   players?: PlayerFactories;
+  /**
+   * The code of the manifest's `resolvers`, by resolver id: makes the resolver (a class implementing
+   * resolvers/types.ts's EntityResolverService, usually extending BaseEntityResolver).
+   */
+  resolvers?: ResolverFactories;
 }
 
 /** `/ideas/{key}/edit` -> key => `/ideas/<key>/edit`. */
@@ -236,6 +243,7 @@ export function defineApp(definition: AppDefinition): InternalAppBundle {
   }
   resolutions.push(...mediaContentTypeResolutions(manifest.id, manifest.mediaTypes, definition.mediaPreviews));
   resolutions.push(...playerResolutions(manifest.id, manifest.players, manifest.playables, definition.players));
+  resolutions.push(...resolverResolutions(manifest.id, manifest.resolvers, definition.resolvers));
   if (manifest.staticPaths || manifest.uuidPaths || manifest.menuAspects) {
     resolutions.push(answer(routingHook, { staticPaths: manifest.staticPaths, uuidPaths: manifest.uuidPaths, menuAspects: manifest.menuAspects }));
   }

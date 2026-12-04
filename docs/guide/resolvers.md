@@ -1,0 +1,146 @@
+# Entity resolvers
+
+Entities carry external identifiers and URIs (an ISBN, an ISRC, a Wikidata item, a Discogs release, …).
+An **entity resolver** looks an entity up in an external source through them. Apps bring resolvers:
+they declare them in their manifest and implement each as a service class; users set them up with
+their API keys; every run is kept, with a revision history of what the source said.
+
+- `gondol/resolvers` is the foundation: the service class interface (`EntityResolverService`,
+  `BaseEntityResolver`), the registry of the apps' resolvers, running one and the data layer.
+- `gondol/builtin/resolvers` is the app around it: `/entity-resolvers` (the user's resolvers),
+  `/entity-resolutions` (the history) and "Resolve…" in every entity's "⋯" menu.
+
+```ts
+import { resolversApp } from "gondol/builtin/resolvers";
+configureGondol({ apps: [...apps, resolversApp] });
+// or with the Vite plugin: gondolApps({ builtin: ["resolvers"] })
+```
+
+## Declaring a resolver
+
+A manifest's `resolvers` lists what the app brings:
+
+```json
+"resolvers": [
+  {
+    "id": "wikidata",
+    "name": { "en": "Wikidata", "sv": "Wikidata" },
+    "description": { "en": "Names, dates and identifiers from Wikidata." },
+    "iconName": "globe",
+    "entityTypes": ["creator", "organization"],
+    "uriTypes": ["Wikidata"],
+    "uriPrefixes": ["https://www.wikidata.org/"],
+    "idTypes": ["isni"],
+    "hosts": ["www.wikidata.org"],
+    "fields": [
+      { "key": "language", "type": "string", "label": { "en": "Language" }, "default": "en" }
+    ],
+    "secrets": []
+  }
+]
+```
+
+| Key | |
+| --- | --- |
+| `entityTypes` | The types it resolves; every type when left out. |
+| `uriTypes` | External URIs it reads, by their free-text type (case-insensitive). |
+| `uriPrefixes` | External URIs it reads, by how they start (`https://www.wikidata.org/`, `spotify:`). |
+| `idTypes` | External ids it reads (`isbn`, `isrc`, `upc`, …; a custom id by its label). |
+| `hosts` | The HTTPS hosts it may call (`*.example.com` for subdomains). The server refuses any other, redirects included. |
+| `fields` | API fields the user fills in, typed like [app settings](./settings.md) (`select`, `checkbox`, `checkboxes`, `text`, `string`, `number`). `scope` is ignored: they belong to the user's resolver. |
+| `secrets` | API keys and other secrets (`key`, `label`, `description`, `required`). Only ever written; never read back by the browser. |
+
+## Implementing it
+
+The code is defineApp's `resolvers`, by id: a factory making a class that implements
+`EntityResolverService`. Extend `BaseEntityResolver`, whose `targets()` follows the manifest's
+`entityTypes`, `uriTypes`, `uriPrefixes` and `idTypes`, and write `resolve()`:
+
+```ts
+import { defineApp } from "gondol/apps/defineApp";
+import { BaseEntityResolver } from "gondol/resolvers/BaseEntityResolver";
+import type { ResolveContext, ResolveResult } from "gondol/resolvers/types";
+
+class WikidataResolver extends BaseEntityResolver {
+  async resolve({ target, settings, fetch }: ResolveContext): Promise<ResolveResult> {
+    const qid = /Q\d+/.exec(target.externalUri?.value ?? "")?.[0];
+    if (!qid) return { status: "not_found" };
+    const body = await this.fetchJson<WikidataResponse>(fetch, `https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
+    const item = body?.entities[qid];
+    if (!item) return { status: "not_found" };
+    const language = String(settings.language ?? "en");
+    return {
+      status: "resolved",
+      externalUri: `https://www.wikidata.org/wiki/${qid}`,
+      title: item.labels[language]?.value,
+      data: { label: item.labels[language]?.value ?? null, description: item.descriptions[language]?.value ?? null },
+      discovered: { ids: [/* an ISNI it knows */] },
+    };
+  }
+}
+
+export default defineApp({ manifest, pages, resolvers: { wikidata: (definition) => new WikidataResolver(definition) } });
+```
+
+An app built by hand (not with defineApp) adds `resolverResolutions(manifest.id, manifest.resolvers,
+{ … })` (`gondol/resolvers/registry`) to its bundle's `resolutions`.
+
+`resolve()` gets a `ResolveContext`:
+
+| | |
+| --- | --- |
+| `entity` | The entity (`uri`, `type`, `id`, `name`). |
+| `target` | What to look up: one external URI or id (or neither, for a resolver whose own `targets()` looks the entity up by name). |
+| `refs` | Every external URI and id the entity has. |
+| `settings` | The user's API fields, with the manifest's defaults filled in. |
+| `secretKeys` | Which secrets the user has set. |
+| `previous` | The last successful run on this target (revision, data, date), e.g. to keep what didn't change. |
+| `fetch(url, init)` | `fetch()` through the server. `{{secret.<key>}}` in the URL, a header value or a string body is replaced there with the user's secret: `fetch(url, { headers: { Authorization: "Discogs token={{secret.token}}" } })`. Resolves to a `Response` with the upstream's status. |
+
+It answers `{ status: "resolved" | "not_found", externalUri?, title?, data?, discovered? }`. `data` is
+JSON, flattened to the fields worth keeping: each run is compared with the previous one key by key.
+`discovered` lists external ids and URIs the source knows; the "Resolve…" sheet offers to add those
+the entity lacks (through the host's `useExternalRefs().add`). A resolver that throws is recorded as a
+failed run with its message. The optional `test(context)` backs the "Test" button of the resolver's
+sheet.
+
+## Setting one up
+
+Every app that brings resolvers gets a "Entity resolvers" section in its settings (Account › App
+settings): each resolver it brings, the user's own of that kind, and "Set up". Both open the routed
+sheets of `/entity-resolvers` (`/entity-resolvers/new`, `/entity-resolvers/<key>/edit`), which close
+back to the settings. The sheet edits the name, on/off, which of the declared entity types it runs
+on, the API fields and the API keys (password fields that show whether a key is set; empty keeps it).
+
+## Running
+
+"Resolve…" shows in an entity's "⋯" menu (ActionMenu, for any `uri`) while the user has an enabled
+resolver for its type. Its sheet lists one row per resolver and target, with the last run's
+revision and status, "Resolve" per row and "Resolve all", the entity's history (newest first) and,
+in the preview, what the selected run found and what changed. `/entity-resolutions` lists every run,
+filtered by status or to runs with changes. `runEntityResolution()` (`gondol/resolvers/data`) runs one
+from code.
+
+## The host's part
+
+- **External refs**: answer `useExternalRefs(uri)` in `registerEntityExtensions()` (or the
+  `entityExtensionsHook`) with the entity's `{ ids, uris }` and, optionally, `add(refs)`.
+- **Tables** (migration in the host, like every app's):
+
+  | Table | |
+  | --- | --- |
+  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
+  | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
+  | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
+
+  A run's `changes` are `{ key: { from, to } }` against the previous **resolved** run of the same kind
+  of resolver (app + id) on the same entity and target, and its `revision` is that run's plus one
+  when anything changed (1 for the first). Runs that found nothing or failed keep the last revision
+  and change nothing, so the resolved rows with `changed` are the target's revisions.
+- **The proxy**: `gondol-api --builtin resolvers --functions supabase/functions` writes the
+  `entity-resolver` edge function and `<out>/resolvers.json` (every app's resolvers' hosts and
+  secret keys). It reads the resolver as the user, refuses hosts and secrets its manifest doesn't
+  declare, fills the secrets in with the service role (`SUPABASE_SERVICE_ROLE_KEY`), follows at
+  most three redirects on the declared hosts, limits answers to 5 MB and 20 s, and redacts secret
+  values from what it hands back. Resolvers of remote apps (not in `resolvers.json`) can't call out
+  until the host's API files are regenerated with them.

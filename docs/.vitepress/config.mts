@@ -69,6 +69,7 @@ export default {
           { text: "The consent app", link: "/guide/consent" },
           { text: "The oauth app", link: "/guide/oauth" },
           { text: "The Service Finder app", link: "/guide/service-finder" },
+          { text: "Entity resolvers", link: "/guide/resolvers" },
         ],
       },
       {

@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { SITE_ASPECTS, SITE_ROLES } from "../sites/capabilities";
-import { appSettingsSchema } from "../settings/schema";
+import { appSettingSchema, appSettingsSchema } from "../settings/schema";
 import { settingsProblems } from "../settings/tree";
 import { appApiSchema } from "../api/openapi";
 import { appFunctionsSchema, appMcpSchema } from "../api/functions";
@@ -282,6 +282,58 @@ export const manifestPlayableSchema = z
     message: "needs entityTypes, mediaKinds, schemes or hosts",
   });
 
+/** An API key or other secret a resolver needs (`{{secret.<key>}}` in its requests); written only, never read back. */
+export const manifestResolverSecretSchema = z
+  .object({
+    key: id.meta({ description: "Unique within the resolver; requests name it as `{{secret.<key>}}`." }),
+    label: localized,
+    description: localized.optional(),
+    required: z.boolean().optional().meta({ description: "Whether resolving needs it (default false)." }),
+  })
+  .strict();
+
+/**
+ * An entity resolver the app brings (../resolvers/types.ts): it looks an entity up in an external
+ * source through the entity's external URIs and ids (Wikidata, MusicBrainz, Discogs, …). Its code
+ * is defineApp's `resolvers` entry of the same id, a class implementing EntityResolverService
+ * (usually extending BaseEntityResolver). Users set one up (its `fields` and `secrets`) as an
+ * `entity_resolvers` row from the app's settings; every run is an `entity_resolutions` row.
+ */
+export const manifestResolverSchema = z
+  .object({
+    id,
+    name: z.union([z.string().min(1), localized]),
+    description: localized.optional(),
+    iconName: iconName.optional(),
+    entityTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "Entity types it resolves (`creator`, `release`); every type when left out." }),
+    uriTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "External URI types it reads (the free-text `type` of an external URI, e.g. `Wikidata`), case-insensitive." }),
+    uriPrefixes: z
+      .array(z.string().regex(/^[a-z][a-z0-9+.-]*:\S*$/i, "a URI prefix such as `https://www.wikidata.org/`"))
+      .optional()
+      .meta({ description: "External URIs it reads, by prefix (`https://www.wikidata.org/wiki/`, `spotify:`)." }),
+    idTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "External id types it reads (`isbn`, `isrc`, `upc`, …; a custom id by its label)." }),
+    hosts: z
+      .array(z.string().regex(/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/, "a host name, optionally *.example.com"))
+      .min(1)
+      .meta({ description: "The HTTPS hosts its requests may go to; the server sends secrets nowhere else." }),
+    fields: z
+      .array(appSettingSchema)
+      .optional()
+      .meta({ description: "API fields the user fills in (a user agent, a language, a base URL, …), typed like app settings; `scope` is ignored." }),
+    secrets: z.array(manifestResolverSecretSchema).optional().meta({ description: "API keys and other secrets, written only." }),
+    order: z.number().optional().meta({ description: "Position among the resolvers (ascending)." }),
+  })
+  .strict();
+
 /** A service used for privacy reporting, runtime capabilities, or both. */
 export const manifestServiceSchema = z.union([
   z.object({ ...serviceIdentity, ...privacyServiceFields }).strict(),
@@ -332,6 +384,10 @@ export const appManifestSchema = z
       .array(manifestPlayableSchema)
       .optional()
       .meta({ description: "What players play: entity types, media library kinds, URI schemes and web hosts, each to a player (this app's or another's)." }),
+    resolvers: z
+      .array(manifestResolverSchema)
+      .optional()
+      .meta({ description: "Entity resolvers the app brings (code in defineApp's `resolvers`): what looks its entities up in external sources through their external URIs and ids." }),
     api: appApiSchema.optional(),
     functions: appFunctionsSchema.optional(),
     mcp: appMcpSchema.optional(),
@@ -374,6 +430,21 @@ export const appManifestSchema = z
       if (players.has(player.id)) ctx.addIssue({ code: "custom", path: ["players", index, "id"], message: `duplicate player id "${player.id}"` });
       players.add(player.id);
     }
+    const resolvers = new Set<string>();
+    for (const [index, resolver] of (manifest.resolvers ?? []).entries()) {
+      if (resolvers.has(resolver.id)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "id"], message: `duplicate resolver id "${resolver.id}"` });
+      resolvers.add(resolver.id);
+      const keys = new Set<string>();
+      for (const [f, field] of (resolver.fields ?? []).entries()) {
+        if (keys.has(field.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "fields", f, "key"], message: `duplicate field key "${field.key}"` });
+        keys.add(field.key);
+      }
+      const secrets = new Set<string>();
+      for (const [k, secret] of (resolver.secrets ?? []).entries()) {
+        if (secrets.has(secret.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "secrets", k, "key"], message: `duplicate secret key "${secret.key}"` });
+        secrets.add(secret.key);
+      }
+    }
     const mediaKinds = new Set<string>();
     for (const [index, type] of (manifest.mediaTypes ?? []).entries()) {
       if (mediaKinds.has(type.kind)) ctx.addIssue({ code: "custom", path: ["mediaTypes", index, "kind"], message: `duplicate media kind "${type.kind}"` });
@@ -405,6 +476,8 @@ export type ManifestService = z.infer<typeof manifestServiceSchema>;
 export type ManifestMediaTypeEntry = z.infer<typeof manifestMediaTypeSchema>;
 export type ManifestPlayer = z.infer<typeof manifestPlayerSchema>;
 export type ManifestPlayable = z.infer<typeof manifestPlayableSchema>;
+export type ManifestResolver = z.infer<typeof manifestResolverSchema>;
+export type ManifestResolverSecret = z.infer<typeof manifestResolverSecretSchema>;
 
 /** Validates a manifest.json, throwing an error that names the app and every problem. */
 export function parseManifest(json: unknown): AppManifest {

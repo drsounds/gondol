@@ -4,6 +4,7 @@ import { Button } from "../design-system/bungalow-79d923";
 import { SavedIcon } from "../theme/savedIcon";
 import { useI18n } from "../i18n/i18n";
 import { entityExtensions, useCollectionActions } from "./extensions";
+import { useEntityResolveAction } from "../resolvers/menu";
 import { useDragEntity, writeEntityDrag } from "./dragEntity";
 import { EntityArt } from "./EntityArt";
 import { entityTypeLabel } from "./lookup";
@@ -116,6 +117,8 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
   const holdingRef = useRef(false);
 
   const collectionActions = useCollectionActions(uri, name);
+  // "Resolve…" while the user has an entity resolver set up for the type (../resolvers/).
+  const resolveActions = useEntityResolveAction(uri, name);
   const like = entityExtensions().useLike(row ? uri : undefined, name);
   const lifecycle = useEntityLifecycle();
   const { setDragData } = useDragEntity();
@@ -163,6 +166,7 @@ export function ActionMenu({ actions, name, uri, row = true, showSoftDeleted = f
         ...playActions,
         ...otherActions.filter((a) => a.tone !== "danger"),
         ...collectionActions,
+        ...resolveActions,
         ...lifecycleActions,
         ...otherActions.filter((a) => a.tone === "danger"),
         {

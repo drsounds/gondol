@@ -1,0 +1,56 @@
+{
+  "$schema": "../../apps/manifest.schema.json",
+  "id": "resolvers",
+  "slug": "resolvers",
+  "name": { "en": "Resolvers", "sv": "Resolvers" },
+  "description": {
+    "en": "Look entities up in external sources (Wikidata, MusicBrainz, Discogs, …) through their external URIs and ids, with the resolvers other apps bring, and keep every run as a revision history.",
+    "sv": "Slå upp entiteter i externa källor (Wikidata, MusicBrainz, Discogs, …) via deras externa URI:er och id:n, med de resolvers andra appar har med sig, och spara varje körning som en revisionshistorik."
+  },
+  "iconName": "magnet",
+  "defaultFeatureId": "resolvers",
+  "dependencies": [],
+  "defaultActive": true,
+  "roles": ["admin", "curator", "operator"],
+  "staticPaths": ["/entity-resolvers/new"],
+  "features": [
+    {
+      "id": "resolvers",
+      "name": { "en": "Entity resolvers", "sv": "Entitetsresolvers" },
+      "description": { "en": "The external sources you look entities up in, with their API keys", "sv": "De externa källor du slår upp entiteter i, med deras API-nycklar" },
+      "path": "entity-resolvers",
+      "iconName": "magnet",
+      "aspects": ["view", "create", "edit", "configure", "delete"],
+      "entityTypes": ["entity_resolver"],
+      "actions": [
+        { "id": "resolvers.list", "title": "Entity resolvers", "category": "Settings", "iconName": "magnet", "navigate": "/entity-resolvers", "keywords": ["resolver", "external", "wikidata", "api key", "lookup"] },
+        { "id": "resolvers.new", "title": "Set up an entity resolver", "category": "Settings", "iconName": "plus", "navigate": "/entity-resolvers/new", "keywords": ["resolver", "external", "api key"], "aspects": ["create"] }
+      ]
+    },
+    {
+      "id": "resolutions",
+      "name": { "en": "Resolutions", "sv": "Upplösningar" },
+      "description": { "en": "Every time an entity was looked up, and what changed", "sv": "Varje gång en entitet slogs upp, och vad som ändrades" },
+      "path": "entity-resolutions",
+      "iconName": "history",
+      "aspects": ["view", "analyze", "delete"],
+      "entityTypes": ["entity_resolution"],
+      "actions": [
+        { "id": "resolvers.resolutions", "title": "Resolution history", "category": "Settings", "iconName": "history", "navigate": "/entity-resolutions", "keywords": ["resolver", "resolution", "revision", "history"] }
+      ]
+    }
+  ],
+  "entities": {
+    "entity_resolver": {
+      "slug": "entity-resolver",
+      "edit": "/entity-resolvers/{key}/edit",
+      "art": { "iconName": "magnet", "hue": 265 },
+      "source": { "table": "entity_resolvers", "columns": "id, name", "label": "name" }
+    },
+    "entity_resolution": {
+      "slug": "entity-resolution",
+      "art": { "iconName": "history", "hue": 265 },
+      "source": { "table": "entity_resolutions", "columns": "id, title, resolver, revision", "label": ["title", "resolver"], "first": true }
+    }
+  }
+}

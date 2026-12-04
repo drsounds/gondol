@@ -1,0 +1,87 @@
+/* The resolvers app (gondol/builtin/resolvers): entity resolvers, the "Resolve…" sheet and the
+   resolution history, and the resolvers section of an app's settings. */
+
+.resolvers__mono {
+  font-family: var(--bungalow-font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.resolvers__filters {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.resolvers__secret {
+  align-items: flex-end;
+  display: flex;
+  gap: var(--bungalow-space-2);
+}
+
+.resolvers__secret > .bungalow-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.resolvers__targets,
+.resolvers__discovered {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.resolvers__target {
+  align-items: center;
+  border-bottom: 1px solid var(--bungalow-color-border);
+  display: flex;
+  gap: var(--bungalow-space-3);
+  padding: var(--bungalow-space-2) 0;
+}
+
+.resolvers__target:last-child {
+  border-bottom: 0;
+}
+
+.resolvers__target-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.resolvers__target-title {
+  font-weight: 600;
+}
+
+.resolvers__discovered li {
+  padding: var(--bungalow-space-1) 0;
+}
+
+.resolvers__history-row {
+  cursor: pointer;
+}
+
+.resolvers__history-row.is-selected {
+  background: var(--bungalow-color-surface-strong);
+}
+
+.resolvers__history-row:focus-visible {
+  outline: 2px solid var(--bungalow-color-primary);
+  outline-offset: -2px;
+}
+
+/* An app's settings: each resolver it brings, with the user's set-up ones under it. */
+.app-settings__row--static {
+  cursor: default;
+}
+
+.app-settings__row--static:hover {
+  background: none;
+}
+
+.app-settings__row--nested {
+  padding-left: calc(var(--bungalow-space-3) * 2 + 1.25rem);
+}
