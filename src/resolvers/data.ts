@@ -335,6 +335,9 @@ export async function runEntityResolution(options: {
   return data as EntityResolutionRow;
 }
 
+/** Whether a run's sync made or linked anything (so every app's lists may have changed). */
+const changedRelated = (resolution: EntityResolutionRow) => (resolution.synced ?? []).some((item) => item.action === "created" || item.action === "linked");
+
 /** At most this many related entities are kept (and synced) per run. */
 export const MAX_RELATED = 200;
 
@@ -359,6 +362,9 @@ export function useSyncEntityResolution() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ resolution, entity }: { resolution: EntityResolutionRow; entity: ResolverEntity }) => syncEntityResolution(resolution, entity),
+    onSuccess: (saved) => {
+      if (changedRelated(saved)) void queryClient.invalidateQueries();
+    },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: entityResolutionsKey }),
   });
 }
@@ -368,6 +374,9 @@ export function useRunEntityResolution() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: runEntityResolution,
+    onSuccess: (saved) => {
+      if (changedRelated(saved)) void queryClient.invalidateQueries();
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: entityResolutionsKey });
       void queryClient.invalidateQueries({ queryKey: entityResolversKey });
