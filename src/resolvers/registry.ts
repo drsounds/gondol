@@ -47,6 +47,7 @@ export function resolverDefinition(appId: string, resolver: ManifestResolver): R
     related: resolver.related,
     constraints: resolver.constraints,
     searchTypes: resolver.searchTypes,
+    syncTypes: resolver.syncTypes,
     order: resolver.order,
   };
 }

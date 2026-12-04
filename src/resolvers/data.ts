@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "../supabase/client";
 import { sessionUserId } from "../supabase/session";
 import type { AppSettingValue } from "../settings/schema";
@@ -41,6 +42,12 @@ export type EntityResolverRow = {
   search_enabled: boolean;
   /** Whether runs sync the related entities they find (creators credited on a release, …). */
   sync_related: boolean;
+  /** When a bulk sync of everything within the constraints is queued: five-field cron, or null. */
+  sync_cron: string | null;
+  /** The time zone the cron expression is read in. */
+  sync_time_zone: string;
+  /** At most this many entities per type are added or looked up by one bulk sync. */
+  sync_limit: number;
   identifier: string | null;
   slug: string | null;
   created_at: string;
@@ -48,7 +55,10 @@ export type EntityResolverRow = {
 };
 
 export type EntityResolverWrite = Partial<
-  Pick<EntityResolverRow, "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types" | "sync_related" | "constraints" | "search_enabled">
+  Pick<
+    EntityResolverRow,
+    "app_id" | "resolver" | "name" | "enabled" | "settings" | "entity_types" | "sync_related" | "constraints" | "search_enabled" | "sync_cron" | "sync_time_zone" | "sync_limit"
+  >
 >;
 
 /** One run of a resolver on one target of one entity (`entity_resolutions`). */
@@ -116,12 +126,13 @@ type ResolversDatabase = {
   };
 };
 
-const db = () => getSupabaseClient<ResolversDatabase>();
+/** The app's client, or the one given (a bulk sync's, on the server). */
+const db = (client?: SupabaseClient) => (client as unknown as SupabaseClient<ResolversDatabase> | undefined) ?? getSupabaseClient<ResolversDatabase>();
 
 export const entityResolversKey = ["gondol", "resolvers", "rows"] as const;
 export const entityResolutionsKey = ["gondol", "resolvers", "resolutions"] as const;
 
-const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,sync_related,constraints,search_enabled,identifier,slug,created_at,updated_at";
+export const RESOLVER_COLUMNS = "id,user_id,app_id,resolver,name,enabled,settings,entity_types,secret_keys,last_resolved_at,sync_related,constraints,search_enabled,sync_cron,sync_time_zone,sync_limit,identifier,slug,created_at,updated_at";
 const RESOLUTION_COLUMNS =
   "id,user_id,resolver_id,app_id,resolver,entity_type,entity_id,target_key,external_uri,external_uri_type,external_id_type,external_id_label,external_id,status,revision,title,data,changes,changed,discovered,related,synced,synced_at,error,duration_ms,resolved_at,identifier,slug";
 
@@ -225,10 +236,10 @@ interface ProxiedResponse {
  * in `{{secret.<key>}}` placeholders and only calls the HTTPS hosts the resolver's manifest
  * declares. Resolves to a Response like fetch() does, whatever status the upstream answered.
  */
-export function resolverFetch(resolverId: string, signal?: AbortSignal): (url: string, init?: ResolverFetchInit) => Promise<Response> {
+export function resolverFetch(resolverId: string, signal?: AbortSignal, client?: SupabaseClient): (url: string, init?: ResolverFetchInit) => Promise<Response> {
   return async (url, init = {}) => {
     signal?.throwIfAborted();
-    const { data, error } = await db().functions.invoke<ProxiedResponse>("entity-resolver", {
+    const { data, error } = await db(client).functions.invoke<ProxiedResponse>("entity-resolver", {
       body: { resolverId, url, method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body },
     });
     if (error) throw await functionError(error);
@@ -254,8 +265,8 @@ export function missingSecrets(definition: ResolverDefinition, row: Pick<EntityR
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The last successful run of a resolver row's kind on one target. */
-async function previousResolution(row: EntityResolverRow, entity: ResolverEntity, key: string): Promise<PreviousResolution | null> {
-  const { data, error } = await db()
+async function previousResolution(row: EntityResolverRow, entity: ResolverEntity, key: string, client?: SupabaseClient): Promise<PreviousResolution | null> {
+  const { data, error } = await db(client)
     .from("entity_resolutions")
     .select("revision,status,data,resolved_at")
     .eq("user_id", row.user_id)
@@ -273,6 +284,23 @@ async function previousResolution(row: EntityResolverRow, entity: ResolverEntity
   return found ? { revision: found.revision, status: found.status, data: found.data ?? {}, resolvedAt: found.resolved_at } : null;
 }
 
+/** Whether a resolver row's kind has already looked this target of an entity up (and got an answer). */
+export async function hasResolution(row: EntityResolverRow, entity: ResolverEntity, key: string, client?: SupabaseClient): Promise<boolean> {
+  const { data, error } = await db(client)
+    .from("entity_resolutions")
+    .select("id")
+    .eq("user_id", row.user_id)
+    .eq("app_id", row.app_id)
+    .eq("resolver", row.resolver)
+    .eq("entity_type", entity.type)
+    .eq("entity_id", entity.id)
+    .eq("target_key", key)
+    .in("status", ["resolved", "not_found"])
+    .limit(1);
+  if (error) throw error;
+  return !!data?.length;
+}
+
 /**
  * Runs one of the user's resolvers on one target of an entity and records the run as an
  * `entity_resolutions` row (the database numbers its revision and works out what changed). A
@@ -284,8 +312,10 @@ export async function runEntityResolution(options: {
   target: ResolutionTarget;
   refs: ResolverExternalRefs;
   signal?: AbortSignal;
+  /** The client to run with instead of the app's (a bulk sync's, on the server). */
+  client?: SupabaseClient;
 }): Promise<EntityResolutionRow> {
-  const { row, entity, target, refs, signal } = options;
+  const { row, entity, target, refs, signal, client } = options;
   const service = resolverService(rowResolverKey(row));
   if (!service) throw new Error(`No app brings the resolver "${rowResolverKey(row)}"`);
   const key = targetKey(target);
@@ -302,9 +332,9 @@ export async function runEntityResolution(options: {
       refs,
       settings: resolverSettings(service.definition, row),
       secretKeys: row.secret_keys ?? [],
-      previous: await previousResolution(row, entity, key),
+      previous: await previousResolution(row, entity, key, client),
       constraints,
-      fetch: resolverFetch(row.id, signal),
+      fetch: resolverFetch(row.id, signal, client),
       signal,
     });
   } catch (error) {
@@ -320,8 +350,8 @@ export async function runEntityResolution(options: {
     }
   }
   const related = result?.status === "resolved" && result.related?.length ? result.related.slice(0, MAX_RELATED) : null;
-  const synced = related && row.sync_related !== false ? await syncRelatedEntities(entity, related) : null;
-  const { data, error } = await db()
+  const synced = related && row.sync_related !== false ? await syncRelatedEntities(entity, related, undefined, { client }) : null;
+  const { data, error } = await db(client)
     .from("entity_resolutions")
     .insert({
       resolver_id: row.id,
@@ -389,7 +419,7 @@ export function useSyncEntityResolution() {
 export function useRunEntityResolution() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: runEntityResolution,
+    mutationFn: (options: Parameters<typeof runEntityResolution>[0]) => runEntityResolution(options),
     onSuccess: (saved) => {
       if (changedRelated(saved)) void queryClient.invalidateQueries();
     },

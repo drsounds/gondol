@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { answer, defineHook, resolutionsOf, type Resolution } from "../apps/contributions";
 import type { ResolverEntity, ResolverRelated, ResolverSyncedItem } from "./types";
 
@@ -19,7 +20,15 @@ export interface RelatedSyncer {
   /** The entity types it links things to; undefined = any. */
   entityTypes?: string[];
   /** Syncs the items (all of one relation) onto the entity; one answer per item, in order. */
-  sync(entity: ResolverEntity, items: ResolverRelated[]): Promise<ResolverSyncedItem[]>;
+  sync(entity: ResolverEntity, items: ResolverRelated[], context?: ResolverHostContext): Promise<ResolverSyncedItem[]>;
+}
+
+/**
+ * What a syncer or importer runs with outside the page, e.g. in a bulk sync on the server: query
+ * through `client` (signed in as the owner) when given, and the app's own client otherwise.
+ */
+export interface ResolverHostContext {
+  client?: SupabaseClient;
 }
 
 export const relatedSyncHook = defineHook<RelatedSyncer>("gondol.resolverRelatedSync");
@@ -52,7 +61,12 @@ const unsynced = (item: ResolverRelated, action: "skipped" | "failed", message: 
  * handles are `skipped`, and a syncer that throws marks its items `failed`. Resolves to one answer
  * per item, in the order given.
  */
-export async function syncRelatedEntities(entity: ResolverEntity, items: ResolverRelated[], syncers?: RelatedSyncer[]): Promise<ResolverSyncedItem[]> {
+export async function syncRelatedEntities(
+  entity: ResolverEntity,
+  items: ResolverRelated[],
+  syncers?: RelatedSyncer[],
+  context?: ResolverHostContext,
+): Promise<ResolverSyncedItem[]> {
   const all = syncers ?? resolutionsOf(relatedSyncHook).map((a) => a.value);
   const answers: (ResolverSyncedItem | undefined)[] = new Array(items.length);
   const groups = new Map<RelatedSyncer, number[]>();
@@ -67,7 +81,7 @@ export async function syncRelatedEntities(entity: ResolverEntity, items: Resolve
   for (const [syncer, indexes] of groups) {
     const group = indexes.map((i) => items[i]);
     try {
-      const done = await syncer.sync(entity, group);
+      const done = await syncer.sync(entity, group, context);
       indexes.forEach((i, n) => {
         answers[i] = done[n] ?? unsynced(items[i], "failed", "The sync gave no answer for it");
       });

@@ -11,6 +11,8 @@ import type { AppFeaturePageProps } from "../../../../../../apps/types";
 import { missingSecrets, rowResolverKey, useDeleteEntityResolver, useEntityResolvers, useSaveEntityResolver, type EntityResolverRow } from "../../../../../../resolvers/data";
 import { useResolverDefinitions } from "../../../../../../resolvers/registry";
 import { takePresetResolver } from "../../../../../../resolvers/menu";
+import { syncableTypes } from "../../../../../../resolvers/sync";
+import { useQueueResolverSync } from "../../../../../../resolvers/syncRun";
 import { ResolverSheet, useAppName, useEntityTypeName } from "../../../../components/ResolverSheet";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? error ?? ""));
@@ -30,6 +32,7 @@ export function EntityResolversPage(_props: AppFeaturePageProps) {
   const editing = modal.mode === "edit" ? findByEntityKey(rows, modal.id) : undefined;
   const save = useSaveEntityResolver();
   const remove = useDeleteEntityResolver();
+  const queueSync = useQueueResolverSync();
   const appName = useAppName();
   const typeName = useEntityTypeName();
   // The kind an app's settings asked for ("Set up"), read once when the create sheet opens.
@@ -60,6 +63,8 @@ export function EntityResolversPage(_props: AppFeaturePageProps) {
 
       {resolvers.error ? <Alert tone="danger">{errorText(resolvers.error)}</Alert> : null}
       {remove.error ? <Alert tone="danger">{errorText(remove.error)}</Alert> : null}
+      {queueSync.error ? <Alert tone="danger">{errorText(queueSync.error)}</Alert> : null}
+      {queueSync.isSuccess ? <Alert tone="success">{t("resolvers.sync.queued")}</Alert> : null}
 
       {resolvers.isLoading ? (
         <SkeletonTable />
@@ -106,6 +111,9 @@ export function EntityResolversPage(_props: AppFeaturePageProps) {
                       uri={toEntityUri("entity_resolver", row.id)}
                       actions={[
                         { key: "edit", label: t("resolvers.edit"), onSelect: () => modal.openEdit(entityKey(row)) },
+                        ...(definition && row.enabled && syncableTypes(row, definition).length
+                          ? [{ key: "bulk-sync", label: t("resolvers.sync.now"), aspects: ["configure" as const], onSelect: () => queueSync.mutate(row.id) }]
+                          : []),
                         {
                           key: "toggle",
                           label: row.enabled ? t("resolvers.turnOff") : t("resolvers.turnOn"),

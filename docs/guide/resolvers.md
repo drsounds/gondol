@@ -212,6 +212,41 @@ page of a source's own.
 An app adds its own part to the search page by answering `searchSectionsHook`
 (`gondol/apps/shellHooks`).
 
+## Bulk sync
+
+Everything a source has within the user's constraints can be imported in one go, by hand or on a
+schedule. A resolver declares the types (`"syncTypes": ["book", "release"]`) and lists them a page
+at a time:
+
+```ts
+async browse({ type, constraints, cursor, limit, fetch }: BrowseContext): Promise<ResolverBrowsePage> {
+  // Ask the source only for what meets the constraints; throw if none of them narrows it.
+  return { hits, next: more ? String(offset + hits.length) : null };
+}
+```
+
+A type is only offered once the user has set a constraint that applies to it, and has an importer
+(`externalImportHook`). The resolver's sheet then has "Bulk sync": "Sync everything matching", a
+schedule (five-field cron in a time zone), the most new entities per type and sync (`sync_limit`)
+and the latest runs, which can be cancelled; the list's row menu syncs too. A sync walks the pages,
+drops hits outside the constraints, imports each one and resolves it (so related entities are
+synced); entities the resolver has already looked up are left as they are and don't count towards
+the limit. Progress is kept after every hit, so an interrupted sync goes on where it was. It gives
+up after ten failures in a row.
+
+### Where syncs run
+
+`entity_resolver_syncs` is the queue. The host's database queues scheduled syncs and either pokes
+the host's **server** (which runs them with the app closed) or, without one, leaves them for an
+**open app** to claim (the resolvers app's runner widget).
+
+Resolvers, importers and syncers are the apps' code, so the server runner is a route in the host's
+app server (`handleResolverSyncRequest()`, `gondol/resolvers/syncServer`; its comment shows the
+route), configured with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. It gets `{ syncId }` with a
+short-lived JWT of the owner, signed by the database, so it needs no service role and RLS applies.
+On the server, importers and syncers get `{ client }` as a last argument: query through it
+(`context?.client ?? supabase`).
+
 ## Setting one up
 
 Every app that brings resolvers gets a "Entity resolvers" section in its settings (Account › App
@@ -237,7 +272,8 @@ from code.
 
   | Table | |
   | --- | --- |
-  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `sync_related` boolean (default true), `constraints` jsonb (default `{}`), `search_enabled` boolean (default true), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
+  | `entity_resolver_syncs` | One row per bulk sync: `user_id`, `resolver_id` (cascade), `trigger` (`manual`, `schedule`), `status` (`queued`, `running`, `succeeded`, `failed`, `cancelled`; one active per resolver), `headers` (jsonb: the `x-…` request headers its queries are sent with), `position`, `counts`, `error`, `runner`, `queued_at`, `started_at`, `heartbeat_at`, `finished_at`. The owner reads, deletes and updates the progress columns. `queue_resolver_sync(p_resolver_id)` queues one (refusing without constraints), `claim_resolver_sync(p_runner)` hands an open app a queued one (nothing while a server runs them); a minute job queues scheduled ones, re-queues those whose heartbeat is ten minutes old and pokes the server. |
+  | `entity_resolvers` | `sync_cron`, `sync_time_zone` (default `UTC`), `sync_limit` (default 100), and: `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `sync_related` boolean (default true), `constraints` jsonb (default `{}`), `search_enabled` boolean (default true), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
   | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
   | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `related`, `synced` and `synced_at` (the only columns the owner may update), `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
 

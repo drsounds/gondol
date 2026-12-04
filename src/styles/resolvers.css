@@ -1,6 +1,12 @@
 /* The resolvers app (gondol/builtin/resolvers): entity resolvers, the "Resolve…" sheet and the
    resolution history, and the resolvers section of an app's settings. */
 
+.resolvers__syncs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .resolvers__mono {
   font-family: var(--bungalow-font-mono, ui-monospace, monospace);
   font-size: 0.8125rem;

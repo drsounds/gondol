@@ -230,6 +230,8 @@
     "./builtin/resolvers/components/ExternalResults": "./src/builtin/resolvers/components/ExternalResults.tsx",
     "./builtin/resolvers/components/ResolveSheet": "./src/builtin/resolvers/components/ResolveSheet.tsx",
     "./builtin/resolvers/components/ResolverSheet": "./src/builtin/resolvers/components/ResolverSheet.tsx",
+    "./builtin/resolvers/components/ResolverSyncRunner": "./src/builtin/resolvers/components/ResolverSyncRunner.tsx",
+    "./builtin/resolvers/components/ResolverSyncSection": "./src/builtin/resolvers/components/ResolverSyncSection.tsx",
     "./builtin/resolvers/features/resolutions/src/pages/EntityResolutionsPage": "./src/builtin/resolvers/features/resolutions/src/pages/EntityResolutionsPage.tsx",
     "./builtin/resolvers/features/resolvers/src/pages/EntityResolversPage": "./src/builtin/resolvers/features/resolvers/src/pages/EntityResolversPage.tsx",
     "./builtin/resolvers": "./src/builtin/resolvers/index.ts",
@@ -360,6 +362,9 @@
     "./resolvers/registry": "./src/resolvers/registry.ts",
     "./resolvers/related": "./src/resolvers/related.ts",
     "./resolvers/search": "./src/resolvers/search.ts",
+    "./resolvers/sync": "./src/resolvers/sync.ts",
+    "./resolvers/syncRun": "./src/resolvers/syncRun.ts",
+    "./resolvers/syncServer": "./src/resolvers/syncServer.ts",
     "./resolvers/types": "./src/resolvers/types.ts",
     "./runtime/build": {
       "types": "./src/runtime/build.d.mts",

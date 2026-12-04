@@ -3011,6 +3011,14 @@
               "minLength": 1
             }
           },
+          "syncTypes": {
+            "description": "Entity types its `browse()` lists within the user's constraints, which a bulk sync imports (by hand or on a schedule).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "order": {
             "description": "Position among the resolvers (ascending).",
             "type": "number"

@@ -352,6 +352,10 @@ export const manifestResolverSchema = z
       .array(z.string().min(1))
       .optional()
       .meta({ description: "Entity types its `search()` finds, shown on the search page for the user to import." }),
+    syncTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "Entity types its `browse()` lists within the user's constraints, which a bulk sync imports (by hand or on a schedule)." }),
     order: z.number().optional().meta({ description: "Position among the resolvers (ascending)." }),
   })
   .strict();

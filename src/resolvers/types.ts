@@ -44,6 +44,8 @@ export interface ResolverDefinition {
   constraints?: ManifestResolverConstraint[];
   /** Entity types its `search()` finds (./search.ts). */
   searchTypes?: string[];
+  /** Entity types its `browse()` lists, which a bulk sync imports (./sync.ts). */
+  syncTypes?: string[];
   order?: number;
 }
 
@@ -224,6 +226,37 @@ export interface EntityResolverService {
   test?(context: Omit<ResolveContext, "entity" | "target" | "refs" | "previous" | "constraints">): Promise<void>;
   /** Optionally searches the source for entities of the manifest's `searchTypes`. */
   search?(context: SearchContext): Promise<ResolverSearchHit[]>;
+  /**
+   * Optionally lists everything its source has within the user's constraints, a page at a time, for
+   * the manifest's `syncTypes`. A bulk sync imports what it lists (./sync.ts).
+   */
+  browse?(context: BrowseContext): Promise<ResolverBrowsePage>;
+}
+
+/** What a resolver gets to list one page of its source. */
+export interface BrowseContext {
+  /** One of the manifest's `syncTypes`. */
+  type: string;
+  /**
+   * The user's constraints for the type, never empty. Ask the source only for what meets them, and
+   * throw when none of them can narrow what it lists: a bulk sync must not walk a whole source.
+   */
+  constraints: ResolverConstraintValues;
+  /** The `next` of the page before; null for the first. */
+  cursor: string | null;
+  /** At most this many hits are wanted. */
+  limit: number;
+  settings: Record<string, AppSettingValue | undefined>;
+  secretKeys: string[];
+  fetch: ResolveContext["fetch"];
+  signal?: AbortSignal;
+}
+
+/** A page of a source's listing. */
+export interface ResolverBrowsePage {
+  hits: ResolverSearchHit[];
+  /** The cursor of the following page; null after the last. List new things first when the source can. */
+  next: string | null;
 }
 
 /** What a resolver gets to search its source. */
