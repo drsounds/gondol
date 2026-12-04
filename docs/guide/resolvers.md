@@ -49,6 +49,7 @@ A manifest's `resolvers` lists what the app brings:
 | `hosts` | The HTTPS hosts it may call (`*.example.com` for subdomains). The server refuses any other, redirects included. |
 | `fields` | API fields the user fills in, typed like [app settings](./settings.md) (`select`, `checkbox`, `checkboxes`, `text`, `string`, `number`). `scope` is ignored: they belong to the user's resolver. |
 | `secrets` | API keys and other secrets (`key`, `label`, `description`, `required`). Only ever written; never read back by the browser. |
+| `related` | The relations its results list as related entities (`credit`, …), which runs can sync (see below). |
 
 ## Implementing it
 
@@ -104,6 +105,40 @@ the entity lacks (through the host's `useExternalRefs().add`). A resolver that t
 failed run with its message. The optional `test(context)` backs the "Test" button of the resolver's
 sheet.
 
+## Related entities
+
+A result may also list `related` entities: things the source relates to the one resolved, such as a
+release's artists or a book's authors, each with the external URIs and ids that identify it:
+
+```ts
+related: release.artists.map((a) => ({
+  relation: "credit",
+  type: "creator",
+  role: "performer",
+  name: a.name,
+  kind: "group",
+  uris: [{ type: "Discogs", value: `https://www.discogs.com/artist/${a.id}` }],
+})),
+```
+
+Gondol doesn't know what a credit is: the app that owns a relation answers `relatedSyncHook`
+(`gondol/resolvers/related`) with a syncer, for its bundle's `resolutions`:
+
+```ts
+relatedSyncResolution({
+  relations: ["credit"],
+  types: ["creator"],
+  sync: async (entity, items) => items.map((item) => /* find by item.uris/ids, else create; link */ ({ ...item, action: "linked", uri })),
+});
+```
+
+It finds each item by its refs (or makes it, adding the refs), links it to the entity and answers
+per item what it did: `created`, `linked`, `kept` (already linked), `skipped` or `failed`, with the
+entity's `uri` and a `message`. Items no syncer handles are `skipped`; a syncer that throws marks its
+items `failed`. A user's resolver syncs on every run while its "Sync related entities" is on
+(`sync_related`, shown for resolvers that declare `related`); otherwise "Sync related entities" in the
+"Resolve…" sheet does it for the selected run. The run keeps `related` and what was `synced`.
+
 ## Setting one up
 
 Every app that brings resolvers gets a "Entity resolvers" section in its settings (Account › App
@@ -129,9 +164,9 @@ from code.
 
   | Table | |
   | --- | --- |
-  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
+  | `entity_resolvers` | `id`, `user_id`, `app_id`, `resolver` (the manifest id), `name`, `enabled`, `settings` jsonb (the API fields), `entity_types` text[] (NULL = all declared), `sync_related` boolean (default true), `secret_keys` text[] (kept by the function below), `last_resolved_at`, `identifier`, `slug`, timestamps. Private to its owner. |
   | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
-  | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
+  | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `related`, `synced` and `synced_at` (the only columns the owner may update), `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
 
   A run's `changes` are `{ key: { from, to } }` against the previous **resolved** run of the same kind
   of resolver (app + id) on the same entity and target, and its `revision` is that run's plus one

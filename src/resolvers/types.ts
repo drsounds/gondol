@@ -38,6 +38,8 @@ export interface ResolverDefinition {
   hosts: string[];
   fields: AppSetting[];
   secrets: ManifestResolverSecret[];
+  /** The relations its results list as `related` entities (`credit`, …). */
+  related?: string[];
   order?: number;
 }
 
@@ -140,6 +142,50 @@ export interface ResolveResult {
   data?: Record<string, unknown>;
   /** External ids and URIs the source knows that the entity may not have yet (offered to add). */
   discovered?: Partial<ResolverExternalRefs>;
+  /**
+   * Entities the source relates to this one (a release's artists, a book's authors, …), each with
+   * the external URIs and ids that identify it. When the user's resolver syncs related entities, the
+   * app that answers the relation (relatedSyncHook, ./related.ts) finds each one by those refs,
+   * makes the missing ones and links them (e.g. as creator credits); what it did is kept on the run.
+   */
+  related?: ResolverRelated[];
+}
+
+/** An entity the source relates to the one being resolved. */
+export interface ResolverRelated {
+  /** How it relates: `credit` (a creator credited on the entity, with a `role`), or an app's own. */
+  relation: string;
+  /** The entity type it is (`creator`, `organization`, …). */
+  type: string;
+  /** For credits: `author`, `performer`, `composer`, …; the syncing app maps what it doesn't know. */
+  role?: string;
+  name: string;
+  /** What kind of thing it is, if the type has kinds (a creator's `person`, `group`, …). */
+  kind?: string;
+  /** External URIs that identify it (matched against the user's entities, and added to new ones). */
+  uris?: ResolverExternalUri[];
+  ids?: ResolverExternalId[];
+}
+
+export const RELATED_SYNC_ACTIONS = ["created", "linked", "kept", "skipped", "failed"] as const;
+/**
+ * What a sync did with one related entity: `created` it (and linked it), `linked` an entity the user
+ * already had, `kept` a link that was already there, `skipped` it (nothing syncs that relation, or it
+ * lacked what's needed) or `failed`.
+ */
+export type RelatedSyncAction = (typeof RELATED_SYNC_ACTIONS)[number];
+
+/** One related entity after a sync (kept on the run, `entity_resolutions.synced`). */
+export interface ResolverSyncedItem {
+  relation: string;
+  type: string;
+  role?: string;
+  name: string;
+  action: RelatedSyncAction;
+  /** The entity it was matched to or made as (`spacify:creator:<uuid>`). */
+  uri?: string;
+  /** How it was matched (`Discogs https://…`), or why it was skipped or failed. */
+  message?: string;
 }
 
 /** What a resolver's code implements (defineApp's `resolvers`, by the manifest's id). */

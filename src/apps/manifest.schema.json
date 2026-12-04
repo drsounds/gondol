@@ -2928,6 +2928,14 @@
               "additionalProperties": false
             }
           },
+          "related": {
+            "description": "The relations its results list as `related` entities (`credit`: creators credited on the entity), which runs can sync.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
           "order": {
             "description": "Position among the resolvers (ascending).",
             "type": "number"

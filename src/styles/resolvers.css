@@ -24,6 +24,7 @@
 }
 
 .resolvers__targets,
+.resolvers__related,
 .resolvers__discovered {
   display: flex;
   flex-direction: column;
@@ -32,7 +33,8 @@
   padding: 0;
 }
 
-.resolvers__target {
+.resolvers__target,
+.resolvers__related-item {
   align-items: center;
   border-bottom: 1px solid var(--bungalow-color-border);
   display: flex;
@@ -40,7 +42,8 @@
   padding: var(--bungalow-space-2) 0;
 }
 
-.resolvers__target:last-child {
+.resolvers__target:last-child,
+.resolvers__related-item:last-child {
   border-bottom: 0;
 }
 
@@ -84,4 +87,17 @@
 
 .app-settings__row--nested {
   padding-left: calc(var(--bungalow-space-3) * 2 + 1.25rem);
+}
+
+.resolvers__link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
