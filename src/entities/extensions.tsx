@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { MenuAction } from "./ActionMenu";
+import type { ResolverExternalRefs } from "../resolvers/types";
 
 /**
  * What an app's own apps add to gondol's entity system. gondol's entity UI (ActionMenu, EntityArt,
@@ -34,6 +35,20 @@ export interface EntityExtensions {
    * agents, channels, threads, … Only fetched while `enabled` (the sheet is open).
    */
   useShareTargets(enabled: boolean): ShareTargets;
+  /**
+   * The external ids and URIs the user keeps on the entity behind `uri` (ISBN, ISRC, Wikidata, …),
+   * which entity resolvers (../resolvers/) look the entity up by, and a way to add ones a
+   * resolver discovered. Only fetched while `uri` is set.
+   */
+  useExternalRefs(uri: string | undefined): EntityExternalRefs;
+}
+
+/** What `EntityExtensions.useExternalRefs` returns. */
+export interface EntityExternalRefs {
+  data?: ResolverExternalRefs;
+  isLoading?: boolean;
+  /** Adds ids and URIs to the entity's own (keeping the ones it has); absent when the app can't. */
+  add?: (refs: Partial<ResolverExternalRefs>) => Promise<void>;
 }
 
 /** One place an entity can be sent to from the share sheet (an agent, a channel, a thread, …). */
@@ -94,6 +109,8 @@ const NO_SHARE_TARGETS: ShareTargets = { targets: [], send: async () => {} };
 
 const EMPTY_TAG_NAMES = new Map<string, string[]>();
 
+const NO_EXTERNAL_REFS: EntityExternalRefs = { data: { ids: [], uris: [] } };
+
 let extensions: EntityExtensions = {
   useCoverImage: () => undefined,
   useTags: () => ({ data: [] }),
@@ -101,6 +118,7 @@ let extensions: EntityExtensions = {
   useLike: () => null,
   useRestrictions: () => NO_RESTRICTION,
   useShareTargets: () => NO_SHARE_TARGETS,
+  useExternalRefs: () => NO_EXTERNAL_REFS,
 };
 
 export function registerEntityExtensions(next: Partial<EntityExtensions>): void {

@@ -6,6 +6,7 @@
 //   <out>/gateway.ts    the gateway (gateway.ts), copied as is: it imports nothing
 //   <out>/apps.json     every app's `functions`, `mcp`, features and entity types, for the app router (buildAppRegistry)
 //   <out>/router.ts     the app router (router.ts), copied as is: it imports only the gateway
+//   <out>/resolvers.json every app's entity resolvers (hosts and secret keys), for the entity-resolver function
 //
 //   bunx gondol-api --apps src/apps --builtin ai,oauth --out supabase/functions/_shared/gondol-api
 //
@@ -17,7 +18,9 @@
 // own AI functions can import too), and, when the built-in agents app is, its runner to
 // <dir>/ai-agents/index.ts and <dir>/_shared/agentPrompt.ts and its coding tools to
 // <dir>/agent-code/index.ts and <dir>/_shared/codeWorkspace.ts, and, when the built-in mastodon app
-// is, its server to <dir>/mastodon/index.ts and <dir>/_shared/activitypub.ts.
+// is, its server to <dir>/mastodon/index.ts and <dir>/_shared/activitypub.ts, and, when the
+// built-in resolvers app is, its request proxy to <dir>/entity-resolver/index.ts and
+// <dir>/_shared/resolverProxy.ts.
 //
 // `--check` writes nothing and fails when the files are out of date (for CI). `--title` and
 // `--version` set the document's info.
@@ -67,6 +70,21 @@ const files: Record<string, string> = {
   [join(out, "gateway.ts")]: `${generated("src/api/gateway.ts")}${gateway}`,
   [join(out, "apps.json")]: `${JSON.stringify(registry, null, 2)}\n`,
   [join(out, "router.ts")]: `${generated("src/api/router.ts")}${router}`,
+  // What the entity-resolver function may do for each resolver: call its hosts, fill in its secrets.
+  [join(out, "resolvers.json")]: `${JSON.stringify(
+    {
+      resolvers: Object.fromEntries(
+        manifests.flatMap((manifest) =>
+          (manifest.resolvers ?? []).map((resolver) => [
+            `${manifest.id}.${resolver.id}`,
+            { hosts: resolver.hosts, secrets: (resolver.secrets ?? []).map((secret) => secret.key) },
+          ]),
+        ),
+      ),
+    },
+    null,
+    2,
+  )}\n`,
 };
 if (functionsDir) {
   const fn = readFileSync(join(here, "../../supabase/functions/app-router/index.ts"), "utf8");
@@ -90,6 +108,16 @@ if (functionsDir) {
   }
   // The yt-music-service app's YouTube search (the browser can't search YouTube itself).
   if (builtin.includes("yt-music-service")) copy("yt-music-service/index.ts");
+  // The resolvers app's proxy: entity resolvers' requests, with their secrets filled in.
+  if (builtin.includes("resolvers")) {
+    const resolverTarget = join(resolve(functionsDir), "entity-resolver");
+    const resolverShared = relative(resolverTarget, out).split("\\").join("/");
+    files[join(resolverTarget, "index.ts")] = `${generated("supabase/functions/entity-resolver/index.ts")}${readFileSync(
+      join(here, "../../supabase/functions/entity-resolver/index.ts"),
+      "utf8",
+    ).replaceAll("../_shared/gondol-api/", `${resolverShared}/`)}`;
+    copy("_shared/resolverProxy.ts");
+  }
   // The mastodon app's server: federation over ActivityPub and the Mastodon client API.
   if (builtin.includes("mastodon")) {
     copy("mastodon/index.ts");

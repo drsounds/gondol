@@ -1,0 +1,36 @@
+import { defineApp, lazyWidget } from "../../apps/defineApp";
+import manifest from "./manifest.json";
+
+const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").then((m) => m.ResolveSheetHost));
+
+/**
+ * The resolvers app, built into gondol: where the user sets up the entity resolvers other apps
+ * bring (their manifests' `resolvers`, code in defineApp's `resolvers`; see gondol/resolvers and
+ * docs/guide/resolvers.md) and sees every run.
+ *
+ * - `/entity-resolvers` lists the user's `entity_resolvers` (a resolver kind, a name, its API
+ *   fields and its write-only API keys); `/entity-resolvers/new` and `/entity-resolvers/<key>/edit`
+ *   are the routed sheets. Each app's settings (AppSettingsPanel) lists its own resolvers too.
+ * - "Resolve…" in an entity's "⋯" menu (ActionMenu adds it while a resolver runs on the type)
+ *   opens a sheet that runs them on the entity's external URIs and ids and shows its history.
+ * - `/entity-resolutions` is the history: every `entity_resolutions` row, with its revision and
+ *   what changed.
+ *
+ * Requests go through the `entity-resolver` edge function (`gondol-api --builtin resolvers
+ * --functions …` writes it), which adds the secrets and only calls the hosts a manifest declares.
+ * The host answers `useExternalRefs` (registerEntityExtensions) with the entities' external ids and
+ * URIs. Switch it on like the others: `gondolApps({ builtin: ["resolvers"] })`.
+ */
+export const resolversApp = defineApp({
+  manifest,
+  pages: {
+    resolvers: () => import("./features/resolvers/src/pages/EntityResolversPage").then((m) => m.EntityResolversPage),
+    resolutions: () => import("./features/resolutions/src/pages/EntityResolutionsPage").then((m) => m.EntityResolutionsPage),
+  },
+  widgets: {
+    // The "Resolve…" sheet, opened from any entity's "⋯" menu.
+    overlayWidgets: [ResolveSheetHost],
+  },
+});
+
+export default resolversApp;

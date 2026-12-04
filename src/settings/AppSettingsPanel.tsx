@@ -16,6 +16,10 @@ import {
   useSettingsScopeIds,
   type SettingSource,
 } from "./settings";
+import { AppResolversSection, useAppsWithResolvers } from "../resolvers/AppResolversSection";
+
+/** The app (and submenus) open in each scope's panel, kept while the panel is away (e.g. a resolver's sheet). */
+const openPaths: Partial<Record<SettingScope, string[]>> = {};
 
 export interface AppSettingsPanelProps {
   /** Which values it edits: the account's (Account), a site's (its sheet) or a workspace's. */
@@ -40,17 +44,26 @@ export function AppSettingsPanel({ scope, scopeId, readOnly = false, appIds, tit
   const ids = useSettingsScopeIds();
   const targetId = scopeId === undefined ? ids[scope] : scopeId;
   const bundles = useRegisteredBundles();
+  // In Account, apps that bring entity resolvers are listed too: their settings set those up.
+  const withResolvers = useAppsWithResolvers();
   const apps = useMemo(
     () =>
       bundles.filter((app) => {
         if (appIds && !appIds.includes(app.id)) return false;
         if (scope === "user" && !app.isActive) return false;
+        if (scope === "user" && withResolvers.has(app.id)) return true;
         return appSettingDefinitions(app.id).some((d) => d.scopes.includes(scope));
       }),
-    [bundles, appIds, scope],
+    [bundles, appIds, scope, withResolvers],
   );
   const single = apps.length === 1 && appIds?.length === 1;
-  const [path, setPath] = useState<string[]>([]);
+  const [path, setPathState] = useState<string[]>(() => (appIds ? [] : (openPaths[scope] ?? [])));
+  const setPath = (next: string[] | ((p: string[]) => string[])) =>
+    setPathState((p) => {
+      const value = typeof next === "function" ? next(p) : next;
+      if (!appIds) openPaths[scope] = value;
+      return value;
+    });
   const appId = single ? apps[0].id : path[0];
   const app = apps.find((a) => a.id === appId);
   const submenuPath = single ? path : path.slice(1);
@@ -192,6 +205,7 @@ function AppSettingsPage({
           </section>
         );
       })}
+      {scope === "user" && !submenuPath.length ? <AppResolversSection appId={app.id} /> : null}
       {submenus.length ? (
         <ul className="app-settings__menu">
           {submenus.map((submenu) => (
