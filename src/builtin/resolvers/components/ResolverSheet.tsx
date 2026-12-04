@@ -18,6 +18,8 @@ import {
 } from "../../../resolvers/data";
 import { entityResolversKey } from "../../../resolvers/data";
 import { constraintsFor } from "../../../resolvers/constraints";
+import { syncableTypes } from "../../../resolvers/sync";
+import { MAX_SYNC_LIMIT, ResolverSyncSection, isSyncCron, type ResolverSyncDraft } from "./ResolverSyncSection";
 import type { ResolverConstraintValues, ResolverDefinition, ResolverRange } from "../../../resolvers/types";
 import type { ManifestResolverConstraint } from "../../../apps/manifest";
 import { useQueryClient } from "@tanstack/react-query";
@@ -175,6 +177,21 @@ function storedConstraints(definition: ResolverDefinition, values: ResolverConst
   return constraintsFor({ constraints: every }, values, "");
 }
 
+/** The sheet's bulk sync fields as a row has them (a new one: no schedule, this device's time zone). */
+function syncDraft(row: EntityResolverRow | undefined): ResolverSyncDraft {
+  const cron = row?.sync_cron ?? "";
+  return {
+    cron,
+    custom: false,
+    timeZone: row?.sync_cron ? row.sync_time_zone : Intl.DateTimeFormat().resolvedOptions().timeZone,
+    limit: String(row?.sync_limit ?? 100),
+  };
+}
+
+/** What of a resolver decides what a bulk sync imports, for telling whether the sheet changed it. */
+const syncScope = (types: string[] | null, constraints: ResolverConstraintValues) =>
+  JSON.stringify([[...(types ?? [])].sort(), Object.entries(constraints).sort(([a], [b]) => a.localeCompare(b))]);
+
 /**
  * The routed sheet of one of the user's entity resolvers (`/entity-resolvers/new` and
  * `/entity-resolvers/<key>/edit`): which resolver it is (any app's manifest `resolvers`), a name,
@@ -211,6 +228,7 @@ export function ResolverSheet({
   const [syncRelated, setSyncRelated] = useState(row?.sync_related ?? true);
   const [searchEnabled, setSearchEnabled] = useState(row?.search_enabled ?? true);
   const [constraints, setConstraints] = useState<ResolverConstraintValues>(row?.constraints ?? {});
+  const [sync, setSync] = useState(() => syncDraft(row));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [secretError, setSecretError] = useState<string | null>(null);
@@ -226,12 +244,23 @@ export function ResolverSheet({
     setSyncRelated(row.sync_related ?? true);
     setSearchEnabled(row.search_enabled ?? true);
     setConstraints(row.constraints ?? {});
+    setSync(syncDraft(row));
   }, [row]);
 
   // A new resolver is named after its kind until the user names it.
   useEffect(() => {
     if (!nameTouched && definition) setName(definition.name);
   }, [definition, nameTouched]);
+
+  const syncTypes = definition ? syncableTypes({ entity_types: types, constraints: storedConstraints(definition, constraints) }, definition) : [];
+  const syncLimit = Math.min(MAX_SYNC_LIMIT, Math.max(1, Math.round(Number(sync.limit)) || 100));
+  // A schedule only goes with conditions: without them there is nothing to sync.
+  const syncCron = syncTypes.length && sync.cron.trim() ? sync.cron.trim().replace(/\s+/g, " ") : null;
+  const syncUnsaved =
+    !!row &&
+    !!definition &&
+    (syncLimit !== row.sync_limit ||
+      syncScope(types, storedConstraints(definition, constraints)) !== syncScope(row.entity_types, storedConstraints(definition, row.constraints ?? {})));
 
   const invalid = useMemo(
     () => (definition?.fields ?? []).some((field) => !!settingValueProblem(field, settings[field.key])),
@@ -240,7 +269,7 @@ export function ResolverSheet({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!definition || invalid) return;
+    if (!definition || invalid || (syncCron && !isSyncCron(syncCron))) return;
     setSecretError(null);
     const fieldKeys = new Set(definition.fields.map((f) => f.key));
     const stored: Record<string, AppSettingValue> = {};
@@ -254,6 +283,7 @@ export function ResolverSheet({
       sync_related: syncRelated,
       search_enabled: searchEnabled,
       constraints: storedConstraints(definition, constraints),
+      ...(definition.syncTypes?.length ? { sync_cron: syncCron, sync_time_zone: sync.timeZone.trim() || "UTC", sync_limit: syncLimit } : {}),
     });
     try {
       for (const key of removed) await setEntityResolverSecret(saved.id, key, null);
@@ -437,6 +467,10 @@ export function ResolverSheet({
               />
             ))}
           </section>
+        ) : null}
+
+        {definition?.syncTypes?.length ? (
+          <ResolverSyncSection row={row} types={syncTypes} typeName={typeName} draft={sync} onChange={setSync} unsaved={syncUnsaved} />
         ) : null}
 
         {definition?.secrets.length ? (

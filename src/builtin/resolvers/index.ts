@@ -4,6 +4,7 @@ import { searchSectionsHook } from "../../apps/shellHooks";
 import manifest from "./manifest.json";
 
 const ExternalResults = lazyWidget(() => import("./components/ExternalResults").then((m) => m.ExternalResults));
+const ResolverSyncRunner = lazyWidget(() => import("./components/ResolverSyncRunner").then((m) => m.ResolverSyncRunner));
 const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").then((m) => m.ResolveSheetHost));
 
 /**
@@ -19,6 +20,8 @@ const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").th
  * - `/search` also lists what resolvers with a `search()` find in their sources, to import.
  * - `/entity-resolutions` is the history: every `entity_resolutions` row, with its revision and
  *   what changed.
+ * - A resolver with `syncTypes` and conditions set bulk syncs everything that meets them, by hand or
+ *   on a schedule (gondol/resolvers/sync); the app runs the queued syncs when no server does.
  *
  * Requests go through the `entity-resolver` edge function (`gondol-api --builtin resolvers
  * --functions …` writes it), which adds the secrets and only calls the hosts a manifest declares.
@@ -32,8 +35,8 @@ export const resolversApp = defineApp({
     resolutions: () => import("./features/resolutions/src/pages/EntityResolutionsPage").then((m) => m.EntityResolutionsPage),
   },
   widgets: {
-    // The "Resolve…" sheet, opened from any entity's "⋯" menu.
-    overlayWidgets: [ResolveSheetHost],
+    // The "Resolve…" sheet, opened from any entity's "⋯" menu, and the app's runner of bulk syncs.
+    overlayWidgets: [ResolveSheetHost, ResolverSyncRunner],
   },
   // What the user's resolvers find in their sources, under the search page's results.
   resolutions: [answer(searchSectionsHook, { id: "resolvers.external", Component: ExternalResults })],

@@ -13,6 +13,7 @@ import {
   type EntityResolverRow,
 } from "./data";
 import { resolverService, useResolverDefinitions } from "./registry";
+import type { ResolverHostContext } from "./related";
 import type { ResolverDefinition, ResolverExternalRefs, ResolverSearchHit } from "./types";
 
 /**
@@ -29,7 +30,7 @@ export interface ExternalImporter {
    * Finds the user's entity with the hit's external URI or ids, else makes one from the hit, and
    * keeps those refs on it. Resolves to its URI and whether it is new.
    */
-  import(hit: ResolverSearchHit): Promise<{ uri: string; created: boolean }>;
+  import(hit: ResolverSearchHit, context?: ResolverHostContext): Promise<{ uri: string; created: boolean }>;
 }
 
 export const externalImportHook = defineHook<ExternalImporter>("gondol.resolverImport");
