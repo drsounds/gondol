@@ -68,6 +68,8 @@ export interface AppShellProps {
   search: ChromeSearchState;
   /** The header's view-dependent actions (filters, …), shown left of `chromeActions`. */
   topBarActions?: ReactNode;
+  leftSearchActions?: ReactNode;
+  rightSearchActions?: ReactNode;
   /** The header's own actions on the right (home, notifications, the account menu, …). */
   chromeActions?: ReactNode;
   /** Next to back/forward at the top of the left menu (classic desktop layout). */
@@ -109,6 +111,8 @@ export interface AppShellProps {
  */
 export function AppShell({
   search,
+  leftSearchActions,
+  rightSearchActions,
   topBarActions,
   chromeActions,
   sidebarChromeActions,
@@ -316,7 +320,9 @@ export function AppShell({
         </div>
         {isDesktopApp() && historyButtons}
         <div style={{ flex: 1 }} />
+        {leftSearchActions}
         {searchForm}
+        {rightSearchActions}
         <div style={{ flex: 1 }} />
         <div className="top-bar__actions">{topBarActions}</div>
         <div className="chrome-bar__actions">{chromeActions}</div>
