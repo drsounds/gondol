@@ -296,7 +296,7 @@ class ArchiveResolver extends BaseDeliveryResolver {
 ```
 
 `transfer(fileKey, { url, method, headers, multipart })` sends the file as the body (`PUT` by
-default) or as `multipart/form-data`; `{{secret.<key>}}` works as in `fetch`, which is there for the
+default) or as `multipart/form-data`; <code v-pre>{{secret.&lt;key&gt;}}</code> works as in `fetch`, which is there for the
 metadata. Files are at most 100 MB (`RESOLVER_MAX_TRANSFER_BYTES`), redirects aren't followed (the
 answer, with its `location`, is yours to act on) and files over 32 MB are streamed without a
 checksum. `previous` is the last delivery to the same destination, to update rather than recreate and
