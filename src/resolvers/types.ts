@@ -181,6 +181,12 @@ export interface ResolveResult {
   related?: ResolverRelated[];
   /** The result's values for the resolver's constraints; a missing one fails its constraint. */
   facets?: ResolverFacets;
+  /**
+   * What the source says in schema.org JSON-LD (a parsed value, the text, or a page with JSON-LD
+   * blocks): whatever the result leaves out is read from it by the entity type's mapping
+   * (gondol/linked-data). It isn't kept on the run.
+   */
+  jsonLd?: unknown;
 }
 
 /** An entity the source relates to the one being resolved. */

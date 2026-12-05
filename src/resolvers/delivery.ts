@@ -3,8 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { answer, defineHook, resolutionsOf, type Resolution } from "../apps/contributions";
 import type { ManifestResolverEndpoint } from "../apps/manifest";
 import { toEntityUri, type EntityType } from "../entities/uri";
+import { FILE_REFERENCE } from "../../supabase/functions/_shared/deliveryLinkedData";
 import { getSupabaseClient } from "../supabase/client";
 import { sessionUserId } from "../supabase/session";
+import { packageToJsonLd } from "./linkedData";
 import { RESOLVER_COLUMNS, entityResolversKey, missingSecrets, resolverFetch, resolverSettings, rowResolverKey, type EntityResolverRow } from "./data";
 import type { DeliverContext, DeliverResult, DeliveredFile, DeliveryFile, DeliveryPackage, PreviousDelivery, TransferRequest } from "./deliveryTypes";
 import type { ResolverHostContext } from "./related";
@@ -159,6 +161,11 @@ export function checkPackage(pack: DeliveryPackage): void {
     if (keys.has(file.key)) throw new Error(`Two files with the key "${file.key}"`);
     keys.add(file.key);
   }
+}
+
+/** A delivery's JSON-LD as it is kept: its files by key, which the endpoint turns into addresses. */
+export function keptLinkedData(entity: ResolverEntity, pack: DeliveryPackage): Record<string, unknown> {
+  return packageToJsonLd(entity, pack, { fileUrl: (file) => `${FILE_REFERENCE}${file.key}` });
 }
 
 /** What the entity-resolver function answers a transfer. */
@@ -346,6 +353,7 @@ export async function runEntityDelivery(options: {
       title: (pack.title ?? entity.name)?.slice(0, 500) ?? null,
       data: pack.data,
       files,
+      linked_data: keptLinkedData(entity, pack),
       package_hash: await packageHash(pack),
     })
     .select("id")
@@ -362,6 +370,7 @@ export async function runEntityDelivery(options: {
     const result = await service.deliver!({
       entity,
       package: pack,
+      jsonLd: packageToJsonLd(entity, pack),
       // A withdrawn delivery isn't at the source any more.
       previous: previous?.status === "delivered" ? previous : null,
       endpoint,
@@ -374,6 +383,7 @@ export async function runEntityDelivery(options: {
     return await write({
       status: "delivered",
       data: result.data ?? pack.data,
+      ...(result.data ? { linked_data: keptLinkedData(entity, { ...pack, data: result.data }) } : {}),
       files: finishedFiles(files, !!endpoint, result),
       external_uri: result.externalUri ?? null,
       external_ids: result.externalIds ?? [],

@@ -6,6 +6,7 @@ import type { AppSettingValue } from "../settings/schema";
 import { resolverService } from "./registry";
 import { constraintsFor, failedConstraints } from "./constraints";
 import { syncRelatedEntities } from "./related";
+import { completeFromJsonLd } from "./linkedData";
 import {
   targetKey,
   type PreviousResolution,
@@ -337,8 +338,10 @@ export async function runEntityResolution(options: {
       fetch: resolverFetch(row.id, signal, client),
       signal,
     });
+    result = completeFromJsonLd(result, entity.type, target.externalUri?.value);
   } catch (error) {
     if (signal?.aborted) throw error;
+    result = null;
     failure = errorMessage(error).slice(0, 2000);
   }
   // A match outside the user's constraints is not one: nothing of it is kept or synced.
