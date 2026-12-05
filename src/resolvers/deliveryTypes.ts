@@ -82,6 +82,11 @@ export interface TransferRequest {
 export interface DeliverContext {
   entity: ResolverEntity;
   package: DeliveryPackage;
+  /**
+   * The package as a schema.org JSON-LD document, by the entity type's mapping (gondol/linked-data),
+   * with the files' public addresses: for sources that take linked data.
+   */
+  jsonLd: Record<string, unknown>;
   /** To update what is there instead of making it anew, and to skip files that didn't change. */
   previous: PreviousDelivery | null;
   /** The endpoint the user chose to publish at; null when it is to be sent to the source. */

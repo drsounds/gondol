@@ -328,13 +328,20 @@ a schedule. `/entity-deliveries` lists everything.
 An endpoint serves the latest delivery, so delivering again updates what the source fetches:
 
 ```
-GET /functions/v1/entity-delivery/<token>              data, external ids and files (JSON)
+GET /functions/v1/entity-delivery/<token>              data, external ids and files (JSON; JSON-LD on request)
 GET /functions/v1/entity-delivery/<token>/files/<key>  a file (HEAD and Range work)
 ```
 
 A protected one wants `Authorization: Bearer <key>`, or the key as the password of basic
 authentication. Withdrawing, switching the address or its resolver off, or deleting the resolver
 stops it.
+
+## Linked data
+
+Resolvers exchange entities as schema.org JSON-LD too: a delivery carries its package as a document
+(`context.jsonLd`, and what an endpoint serves for `Accept: application/ld+json`), and a result may
+answer with a source's document (`jsonLd`) for the type's mapping to read. See
+[Linked data](./linked-data.md).
 
 ## Setting one up
 
@@ -366,7 +373,7 @@ from code.
   | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
   | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `related`, `synced` and `synced_at` (the only columns the owner may update), `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
 
-  | `entity_deliveries` | One row per delivery: `resolver_id` (SET NULL), `app_id`, `resolver`, `entity_type`, `entity_id`, `endpoint` (`''` = sent to the source), `endpoint_id`, `status` (`delivering`, `delivered`, `failed`, `withdrawn`), `title`, `data`, `files` (jsonb list), `package_hash`, `external_uri`, `external_ids`, `external_uris`, `response`, `error`, `duration_ms`, `started_at`, `delivered_at`, `withdrawn_at`, `identifier`, `slug`. A trigger sets `revision`, `changes` and `changed` when it becomes `delivered`, after which only its withdrawal changes it. |
+  | `entity_deliveries` | One row per delivery: `resolver_id` (SET NULL), `app_id`, `resolver`, `entity_type`, `entity_id`, `endpoint` (`''` = sent to the source), `endpoint_id`, `status` (`delivering`, `delivered`, `failed`, `withdrawn`), `title`, `data`, `files` (jsonb list), `linked_data` (jsonb: the delivery as JSON-LD), `package_hash`, `external_uri`, `external_ids`, `external_uris`, `response`, `error`, `duration_ms`, `started_at`, `delivered_at`, `withdrawn_at`, `identifier`, `slug`. A trigger sets `revision`, `changes` and `changed` when it becomes `delivered`, after which only its withdrawal changes it. |
   | `entity_delivery_endpoints` | `resolver_id` (cascade), `entity_type`, `entity_id`, `endpoint`, `access`, `token` (64 hex characters, set by the database), `enabled`, `key_created_at`, `last_fetched_at`, `fetch_count`; one per resolver, entity and endpoint. Keys are kept hashed where nobody but the service role reads, made by `create_entity_delivery_key(p_endpoint_id)`, which returns the key once. |
 
   A run's `changes` are `{ key: { from, to } }` against the previous **resolved** run of the same kind

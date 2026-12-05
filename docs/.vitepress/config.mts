@@ -70,6 +70,7 @@ export default {
           { text: "The oauth app", link: "/guide/oauth" },
           { text: "The Service Finder app", link: "/guide/service-finder" },
           { text: "Entity resolvers", link: "/guide/resolvers" },
+          { text: "Linked data (JSON-LD)", link: "/guide/linked-data" },
         ],
       },
       {

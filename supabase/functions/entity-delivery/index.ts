@@ -2,7 +2,9 @@
 // "Delivering upstream"): where external sources fetch what a user published to them. Callers have
 // no account, so it takes no Supabase token (verify_jwt = false).
 //
-//   GET /entity-delivery/<token>              the latest delivery: its data, ids and files (JSON)
+//   GET /entity-delivery/<token>              the latest delivery: its data, ids and files (JSON), or
+//                                             as schema.org JSON-LD with `Accept: application/ld+json`
+//                                             (or `?format=jsonld`)
 //   GET /entity-delivery/<token>/files/<key>  one of its files (HEAD and Range too)
 //
 // The token names the endpoint. A protected endpoint also takes its access key, as
@@ -11,9 +13,10 @@
 // files are read here and passed on, so their own addresses aren't handed out.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { openFile } from "../_shared/resolverFiles.ts";
+import { servedLinkedData, wantsLinkedData } from "../_shared/deliveryLinkedData.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Headers": "authorization, range",
+  "Access-Control-Allow-Headers": "accept, authorization, range",
   "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Expose-Headers": "content-length, content-range, accept-ranges, content-disposition",
@@ -53,6 +56,8 @@ interface Resolved {
     files: ServedFile[];
     external_ids: unknown[];
     external_uris: unknown[];
+    /** The delivery as JSON-LD, files by reference; absent for deliveries made before it was kept. */
+    linked_data?: unknown;
   };
 }
 
@@ -102,6 +107,11 @@ deno.serve(async (request) => {
   const publicUrl = deno.env.get("SUPABASE_PUBLIC_URL")?.replace(/\/+$/, "");
   // Without the public address, links are relative to the endpoint's.
   const base = publicUrl ? `${publicUrl}/functions/v1/entity-delivery/${token}` : token;
+  if (!files && wantsLinkedData(new URL(request.url), request.headers.get("Accept"))) {
+    if (!delivery.linked_data) return json({ error: "This delivery has no JSON-LD; deliver it again" }, 406, { Vary: "Accept" });
+    const served = new Map(delivery.files.map((f) => [f.key, { url: `${base}/files/${encodeURIComponent(f.key)}`, sha256: f.sha256 }]));
+    return json(servedLinkedData(delivery.linked_data, served), 200, { "Content-Type": "application/ld+json", Vary: "Accept" });
+  }
   if (!files) {
     return json({
       type: delivery.entity_type,
@@ -121,7 +131,7 @@ deno.serve(async (request) => {
         entityUri,
         url: `${base}/files/${encodeURIComponent(key)}`,
       })),
-    });
+    }, 200, { Vary: "Accept" });
   }
 
   // File keys are plain (letters, digits, `_.-`), so the path's segment is the key.
