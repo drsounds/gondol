@@ -2212,13 +2212,16 @@
             }
           },
           "hosts": {
-            "description": "The HTTPS hosts its requests may go to; the server sends secrets nowhere else.",
-            "minItems": 1,
+            "description": "The HTTPS hosts its requests and transfers may go to; the server sends secrets nowhere else. Empty only for a resolver that doesn't resolve and only publishes at its own endpoints.",
             "type": "array",
             "items": {
               "type": "string",
               "pattern": "^(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
             }
+          },
+          "resolves": {
+            "description": "False for a resolver that only delivers upstream: it has no \"Resolve…\".",
+            "type": "boolean"
           },
           "fields": {
             "description": "API fields the user fills in (a user agent, a language, a base URL, …), typed like app settings; `scope` is ignored.",
@@ -3017,6 +3020,73 @@
             "items": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          "deliveryTypes": {
+            "description": "Entity types it delivers upstream, with their media files: its `deliver()` transfers them to the source, or they are published at one of its `endpoints`.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "endpoints": {
+            "description": "Public or protected addresses a delivery can be published at, for the source to fetch.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+                },
+                "name": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "description": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "access": {
+                  "description": "`public`: anyone with the unguessable address reads it; `protected`: it also takes an access key the user makes and hands over.",
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "protected"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "access"
+              ],
+              "additionalProperties": false
             }
           },
           "order": {

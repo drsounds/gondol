@@ -38,6 +38,18 @@
       "actions": [
         { "id": "resolvers.resolutions", "title": "Resolution history", "category": "Settings", "iconName": "history", "navigate": "/entity-resolutions", "keywords": ["resolver", "resolution", "revision", "history"] }
       ]
+    },
+    {
+      "id": "deliveries",
+      "name": { "en": "Deliveries", "sv": "Leveranser" },
+      "description": { "en": "Everything sent or published upstream, with its files", "sv": "Allt som skickats eller publicerats uppströms, med sina filer" },
+      "path": "entity-deliveries",
+      "iconName": "truck",
+      "aspects": ["view", "share", "analyze", "delete"],
+      "entityTypes": ["entity_delivery"],
+      "actions": [
+        { "id": "resolvers.deliveries", "title": "Delivery history", "category": "Settings", "iconName": "truck", "navigate": "/entity-deliveries", "keywords": ["resolver", "delivery", "upstream", "distribution", "export"] }
+      ]
     }
   ],
   "entities": {
@@ -46,6 +58,11 @@
       "edit": "/entity-resolvers/{key}/edit",
       "art": { "iconName": "magnet", "hue": 265 },
       "source": { "table": "entity_resolvers", "columns": "id, name", "label": "name" }
+    },
+    "entity_delivery": {
+      "slug": "entity-delivery",
+      "art": { "iconName": "truck", "hue": 265 },
+      "source": { "table": "entity_deliveries", "columns": "id, title, resolver, revision", "label": ["title", "resolver"], "first": true }
     },
     "entity_resolution": {
       "slug": "entity-resolution",

@@ -52,6 +52,9 @@ A manifest's `resolvers` lists what the app brings:
 | `related` | The relations its results list as related entities (`credit`, …), which runs can sync (see below). |
 | `constraints` | What the user can narrow its results by (see [Constraints](#constraints)). |
 | `searchTypes` | The entity types its `search()` finds (see [Searching a source](#searching-a-source)). |
+| `deliveryTypes` | The entity types its `deliver()` sends upstream (see [Delivering upstream](#delivering-upstream)). |
+| `endpoints` | Public or protected addresses a delivery can be published at. |
+| `resolves` | `false` for one that only delivers: no "Resolve…". |
 
 ## Implementing it
 
@@ -247,6 +250,92 @@ short-lived JWT of the owner, signed by the database, so it needs no service rol
 On the server, importers and syncers get `{ client }` as a last argument: query through it
 (`context?.client ?? supabase`).
 
+## Delivering upstream
+
+A resolver can also send the user's entities, with their media files, **to** its source (a
+distributor, an archive, a partner's catalogue):
+
+```json
+{
+  "id": "feed",
+  "name": { "en": "Delivery feed" },
+  "resolves": false,
+  "entityTypes": ["release"],
+  "deliveryTypes": ["release"],
+  "hosts": [],
+  "endpoints": [
+    { "id": "public", "name": { "en": "Public address" }, "access": "public" },
+    { "id": "protected", "name": { "en": "With an access key" }, "access": "protected" }
+  ]
+}
+```
+
+There are two ways out, and a resolver may offer both:
+
+- **Transfer** (it declares `hosts`): `deliver()` has the server read each file and send it to the
+  source.
+- **Endpoints** (`endpoints`): the delivery is published at an address of the host's own, which the
+  source fetches. A `public` one takes only its unguessable address; a `protected` one also an access
+  key the user makes, hands over, and can replace.
+
+`BaseDeliveryResolver` is enough for endpoints only. A resolver that pushes writes `deliver()`:
+
+```ts
+class ArchiveResolver extends BaseDeliveryResolver {
+  override async deliver({ package: pack, previous, transfer }: DeliverContext): Promise<DeliverResult> {
+    for (const file of pack.files) {
+      const response = await transfer(file.key, {
+        url: `https://upload.example.com/items/${file.name}`,
+        headers: { Authorization: "Bearer {{secret.token}}" },
+      });
+      if (!response.ok) throw new Error(`${file.name} was refused (${response.status})`);
+    }
+    return { externalUri: "https://example.com/items/1", externalIds: [{ type: "custom", label: "Archive", value: "1" }] };
+  }
+}
+```
+
+`transfer(fileKey, { url, method, headers, multipart })` sends the file as the body (`PUT` by
+default) or as `multipart/form-data`; `{{secret.<key>}}` works as in `fetch`, which is there for the
+metadata. Files are at most 100 MB (`RESOLVER_MAX_TRANSFER_BYTES`), redirects aren't followed (the
+answer, with its `location`, is yours to act on) and files over 32 MB are streamed without a
+checksum. `previous` is the last delivery to the same destination, to update rather than recreate and
+to skip unchanged files. `withdraw()`, optional, takes a delivery down at the source.
+
+**What goes** is the business of the app that owns the type, which answers `deliverySourceHook`
+(`gondol/resolvers/delivery`):
+
+```ts
+deliverySourceResolution({
+  types: ["release"],
+  collect: async (entity, context) => ({
+    title, data, refs,
+    files: [{ key: "cover", role: "cover", name: "cover.jpg", url, storage: { bucket: "media", path }, mediaId }],
+  }),
+});
+```
+
+`url` must be public https; a file in the project's public storage also names its `storage` place,
+which is what the server reads. Keep keys of `data` and `files` stable.
+
+**Deliver…** then shows in the entity's "⋯" menu while the user has such a resolver: a row per
+destination (with whether the entity changed since it went there), the endpoints' addresses and keys,
+and the history. Every attempt is an `entity_deliveries` row with the data and files delivered, what
+happened to each file, the source's ids and address, and a revision. "Sync upstream" in the
+resolver's sheet delivers again whatever changed (`syncUpstream()`); it runs in the open app, not on
+a schedule. `/entity-deliveries` lists everything.
+
+An endpoint serves the latest delivery, so delivering again updates what the source fetches:
+
+```
+GET /functions/v1/entity-delivery/<token>              data, external ids and files (JSON)
+GET /functions/v1/entity-delivery/<token>/files/<key>  a file (HEAD and Range work)
+```
+
+A protected one wants `Authorization: Bearer <key>`, or the key as the password of basic
+authentication. Withdrawing, switching the address or its resolver off, or deleting the resolver
+stops it.
+
 ## Setting one up
 
 Every app that brings resolvers gets a "Entity resolvers" section in its settings (Account › App
@@ -277,10 +366,19 @@ from code.
   | `entity_resolver_secrets` | `resolver_id`, `user_id`, `key`, `value`. No grants to `authenticated`; written by `set_entity_resolver_secret(p_resolver_id, p_key, p_value)` (NULL removes; returns the keys set), read only by the service role. |
   | `entity_resolutions` | One row per run: `resolver_id` (SET NULL when the resolver goes), `app_id`, `resolver`, `entity_type`, `entity_id`, `target_key`, the external URI or id looked up, `status` (`resolved`, `not_found`, `failed`), `title`, `data`, `discovered`, `related`, `synced` and `synced_at` (the only columns the owner may update), `error`, `duration_ms`, `resolved_at`. A trigger sets `revision`, `changes` and `changed` and stamps the resolver's `last_resolved_at`. |
 
+  | `entity_deliveries` | One row per delivery: `resolver_id` (SET NULL), `app_id`, `resolver`, `entity_type`, `entity_id`, `endpoint` (`''` = sent to the source), `endpoint_id`, `status` (`delivering`, `delivered`, `failed`, `withdrawn`), `title`, `data`, `files` (jsonb list), `package_hash`, `external_uri`, `external_ids`, `external_uris`, `response`, `error`, `duration_ms`, `started_at`, `delivered_at`, `withdrawn_at`, `identifier`, `slug`. A trigger sets `revision`, `changes` and `changed` when it becomes `delivered`, after which only its withdrawal changes it. |
+  | `entity_delivery_endpoints` | `resolver_id` (cascade), `entity_type`, `entity_id`, `endpoint`, `access`, `token` (64 hex characters, set by the database), `enabled`, `key_created_at`, `last_fetched_at`, `fetch_count`; one per resolver, entity and endpoint. Keys are kept hashed where nobody but the service role reads, made by `create_entity_delivery_key(p_endpoint_id)`, which returns the key once. |
+
   A run's `changes` are `{ key: { from, to } }` against the previous **resolved** run of the same kind
   of resolver (app + id) on the same entity and target, and its `revision` is that run's plus one
   when anything changed (1 for the first). Runs that found nothing or failed keep the last revision
   and change nothing, so the resolved rows with `changed` are the target's revisions.
+- **Serving endpoints**: `resolve_delivery_endpoint(p_token, p_key, p_count)`, for the service role
+  only, answers `{ status: 200 | 401 | 404, delivery }` and is where the host says what may be served
+  (not a deleted or restricted entity); refusing to start a delivery of a restricted one is its job too. The `entity-delivery` function takes no Supabase token: set
+  `verify_jwt = false`. It uses `SUPABASE_PUBLIC_URL`, when set, for the file links it lists, and both
+  functions read files only from the project's public storage and public https hosts
+  (`RESOLVER_FILE_HOSTS` allows others).
 - **The proxy**: `gondol-api --builtin resolvers --functions supabase/functions` writes the
   `entity-resolver` edge function and `<out>/resolvers.json` (every app's resolvers' hosts and
   secret keys). It reads the resolver as the user, refuses hosts and secrets its manifest doesn't
