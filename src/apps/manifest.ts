@@ -309,6 +309,16 @@ export const manifestResolverConstraintSchema = z
   })
   .strict();
 
+/** An address a resolver can publish a delivery at, for the external source to fetch (../resolvers/delivery.ts). */
+export const manifestResolverEndpointSchema = z
+  .object({
+    id: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/, "an id such as feed"),
+    name: localized,
+    description: localized.optional(),
+    access: z.enum(["public", "protected"]).meta({ description: "`public`: anyone with the unguessable address reads it; `protected`: it also takes an access key the user makes and hands over." }),
+  })
+  .strict();
+
 export const manifestResolverSchema = z
   .object({
     id,
@@ -333,8 +343,8 @@ export const manifestResolverSchema = z
       .meta({ description: "External id types it reads (`isbn`, `isrc`, `upc`, …; a custom id by its label)." }),
     hosts: z
       .array(z.string().regex(/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/, "a host name, optionally *.example.com"))
-      .min(1)
-      .meta({ description: "The HTTPS hosts its requests may go to; the server sends secrets nowhere else." }),
+      .meta({ description: "The HTTPS hosts its requests and transfers may go to; the server sends secrets nowhere else. Empty only for a resolver that doesn't resolve and only publishes at its own endpoints." }),
+    resolves: z.boolean().optional().meta({ description: "False for a resolver that only delivers upstream: it has no \"Resolve…\"." }),
     fields: z
       .array(appSettingSchema)
       .optional()
@@ -356,6 +366,14 @@ export const manifestResolverSchema = z
       .array(z.string().min(1))
       .optional()
       .meta({ description: "Entity types its `browse()` lists within the user's constraints, which a bulk sync imports (by hand or on a schedule)." }),
+    deliveryTypes: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "Entity types it delivers upstream, with their media files: its `deliver()` transfers them to the source, or they are published at one of its `endpoints`." }),
+    endpoints: z
+      .array(manifestResolverEndpointSchema)
+      .optional()
+      .meta({ description: "Public or protected addresses a delivery can be published at, for the source to fetch." }),
     order: z.number().optional().meta({ description: "Position among the resolvers (ascending)." }),
   })
   .strict();
@@ -465,6 +483,15 @@ export const appManifestSchema = z
         if (keys.has(field.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "fields", f, "key"], message: `duplicate field key "${field.key}"` });
         keys.add(field.key);
       }
+      const endpoints = new Set<string>();
+      for (const [e, endpoint] of (resolver.endpoints ?? []).entries()) {
+        if (endpoints.has(endpoint.id)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "endpoints", e, "id"], message: `duplicate endpoint id "${endpoint.id}"` });
+        endpoints.add(endpoint.id);
+      }
+      if (resolver.endpoints?.length && !resolver.deliveryTypes?.length) ctx.addIssue({ code: "custom", path: ["resolvers", index, "endpoints"], message: "endpoints need deliveryTypes" });
+      if (!resolver.hosts.length && (resolver.resolves !== false || !resolver.endpoints?.length)) {
+        ctx.addIssue({ code: "custom", path: ["resolvers", index, "hosts"], message: "needs a host, unless it only publishes at endpoints (resolves: false)" });
+      }
       const constraints = new Set<string>();
       for (const [c, constraint] of (resolver.constraints ?? []).entries()) {
         if (constraints.has(constraint.key)) ctx.addIssue({ code: "custom", path: ["resolvers", index, "constraints", c, "key"], message: `duplicate constraint key "${constraint.key}"` });
@@ -510,6 +537,7 @@ export type ManifestPlayable = z.infer<typeof manifestPlayableSchema>;
 export type ManifestResolver = z.infer<typeof manifestResolverSchema>;
 export type ManifestResolverConstraint = z.infer<typeof manifestResolverConstraintSchema>;
 export type ManifestResolverSecret = z.infer<typeof manifestResolverSecretSchema>;
+export type ManifestResolverEndpoint = z.infer<typeof manifestResolverEndpointSchema>;
 
 /** Validates a manifest.json, throwing an error that names the app and every problem. */
 export function parseManifest(json: unknown): AppManifest {

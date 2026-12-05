@@ -19,8 +19,8 @@
 // <dir>/ai-agents/index.ts and <dir>/_shared/agentPrompt.ts and its coding tools to
 // <dir>/agent-code/index.ts and <dir>/_shared/codeWorkspace.ts, and, when the built-in mastodon app
 // is, its server to <dir>/mastodon/index.ts and <dir>/_shared/activitypub.ts, and, when the
-// built-in resolvers app is, its request proxy to <dir>/entity-resolver/index.ts and
-// <dir>/_shared/resolverProxy.ts.
+// built-in resolvers app is, its request proxy to <dir>/entity-resolver/index.ts, its delivery
+// endpoints to <dir>/entity-delivery/index.ts, and <dir>/_shared/{resolverProxy,resolverFiles}.ts.
 //
 // `--check` writes nothing and fails when the files are out of date (for CI). `--title` and
 // `--version` set the document's info.
@@ -117,6 +117,9 @@ if (functionsDir) {
       "utf8",
     ).replaceAll("../_shared/gondol-api/", `${resolverShared}/`)}`;
     copy("_shared/resolverProxy.ts");
+    // Upstream sync: reading deliveries' files, and the public and protected endpoints.
+    copy("_shared/resolverFiles.ts");
+    copy("entity-delivery/index.ts");
   }
   // The mastodon app's server: federation over ActivityPub and the Mastodon client API.
   if (builtin.includes("mastodon")) {

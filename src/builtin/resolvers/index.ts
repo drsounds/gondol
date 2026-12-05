@@ -6,6 +6,7 @@ import manifest from "./manifest.json";
 const ExternalResults = lazyWidget(() => import("./components/ExternalResults").then((m) => m.ExternalResults));
 const ResolverSyncRunner = lazyWidget(() => import("./components/ResolverSyncRunner").then((m) => m.ResolverSyncRunner));
 const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").then((m) => m.ResolveSheetHost));
+const DeliverSheetHost = lazyWidget(() => import("./components/DeliverSheet").then((m) => m.DeliverSheetHost));
 
 /**
  * The resolvers app, built into gondol: where the user sets up the entity resolvers other apps
@@ -23,6 +24,11 @@ const ResolveSheetHost = lazyWidget(() => import("./components/ResolveSheet").th
  * - A resolver with `syncTypes` and conditions set bulk syncs everything that meets them, by hand or
  *   on a schedule (gondol/resolvers/sync); the app runs the queued syncs when no server does.
  *
+ * - A resolver with `deliveryTypes` delivers entities upstream with their media files ("Deliver…"):
+ *   transferred to its source, or published at its public or protected endpoints, which the
+ *   `entity-delivery` edge function serves. `/entity-deliveries` lists every `entity_deliveries` row
+ *   (gondol/resolvers/delivery).
+ *
  * Requests go through the `entity-resolver` edge function (`gondol-api --builtin resolvers
  * --functions …` writes it), which adds the secrets and only calls the hosts a manifest declares.
  * The host answers `useExternalRefs` (registerEntityExtensions) with the entities' external ids and
@@ -33,10 +39,11 @@ export const resolversApp = defineApp({
   pages: {
     resolvers: () => import("./features/resolvers/src/pages/EntityResolversPage").then((m) => m.EntityResolversPage),
     resolutions: () => import("./features/resolutions/src/pages/EntityResolutionsPage").then((m) => m.EntityResolutionsPage),
+    deliveries: () => import("./features/deliveries/src/pages/EntityDeliveriesPage").then((m) => m.EntityDeliveriesPage),
   },
   widgets: {
-    // The "Resolve…" sheet, opened from any entity's "⋯" menu, and the app's runner of bulk syncs.
-    overlayWidgets: [ResolveSheetHost, ResolverSyncRunner],
+    // The "Resolve…" and "Deliver…" sheets, opened from any entity's "⋯" menu, and the runner of bulk syncs.
+    overlayWidgets: [ResolveSheetHost, DeliverSheetHost, ResolverSyncRunner],
   },
   // What the user's resolvers find in their sources, under the search page's results.
   resolutions: [answer(searchSectionsHook, { id: "resolvers.external", Component: ExternalResults })],

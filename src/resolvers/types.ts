@@ -1,6 +1,7 @@
 import type { AppSetting, AppSettingValue } from "../settings/schema";
 import type { AppLocaleString } from "../apps/types";
-import type { ManifestResolverConstraint, ManifestResolverSecret } from "../apps/manifest";
+import type { ManifestResolverConstraint, ManifestResolverEndpoint, ManifestResolverSecret } from "../apps/manifest";
+import type { DeliverContext, DeliverResult, WithdrawContext } from "./deliveryTypes";
 
 /**
  * Entity resolvers: services apps implement to look an entity up in an external source (Wikidata,
@@ -46,6 +47,12 @@ export interface ResolverDefinition {
   searchTypes?: string[];
   /** Entity types its `browse()` lists, which a bulk sync imports (./sync.ts). */
   syncTypes?: string[];
+  /** False for one that only delivers upstream. */
+  resolves?: boolean;
+  /** Entity types its `deliver()` sends upstream (./delivery.ts). */
+  deliveryTypes?: string[];
+  /** Addresses a delivery can be published at. */
+  endpoints?: ManifestResolverEndpoint[];
   order?: number;
 }
 
@@ -231,6 +238,14 @@ export interface EntityResolverService {
    * the manifest's `syncTypes`. A bulk sync imports what it lists (./sync.ts).
    */
   browse?(context: BrowseContext): Promise<ResolverBrowsePage>;
+  /**
+   * Optionally sends an entity of the manifest's `deliveryTypes` upstream, with its media files:
+   * transfers them to the source, and/or says what was published at the chosen endpoint. Throw to
+   * record a failed delivery.
+   */
+  deliver?(context: DeliverContext): Promise<DeliverResult>;
+  /** Optionally takes a delivery back from the source (a takedown). Throw when it can't be. */
+  withdraw?(context: WithdrawContext): Promise<void>;
 }
 
 /** What a resolver gets to list one page of its source. */

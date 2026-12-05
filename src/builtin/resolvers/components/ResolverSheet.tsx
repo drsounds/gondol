@@ -18,6 +18,7 @@ import {
 } from "../../../resolvers/data";
 import { entityResolversKey } from "../../../resolvers/data";
 import { constraintsFor } from "../../../resolvers/constraints";
+import { useSyncUpstream } from "../../../resolvers/delivery";
 import { syncableTypes } from "../../../resolvers/sync";
 import { MAX_SYNC_LIMIT, ResolverSyncSection, isSyncCron, type ResolverSyncDraft } from "./ResolverSyncSection";
 import type { ResolverConstraintValues, ResolverDefinition, ResolverRange } from "../../../resolvers/types";
@@ -169,6 +170,25 @@ function ConstraintInput({ constraint, value, onChange }: { constraint: Manifest
 }
 
 type Probe = { state: "idle" } | { state: "testing" } | { state: "ok" } | { state: "failed"; error: string };
+
+/** "Sync upstream": delivers again what changed since this resolver delivered it. */
+function UpstreamSection({ row }: { row: EntityResolverRow }) {
+  const { t } = useI18n();
+  const sync = useSyncUpstream();
+  return (
+    <section className="stack">
+      <p className="form-section-title">{t("resolvers.delivery.syncTitle")}</p>
+      <p className="muted">{t("resolvers.delivery.syncHint")}</p>
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={() => sync.mutate(row)} disabled={sync.isPending || !row.enabled}>
+          {sync.isPending ? t("resolvers.delivery.delivering") : t("resolvers.delivery.syncNow")}
+        </Button>
+      </div>
+      {sync.data ? <p className="muted">{t("resolvers.delivery.syncCounts", { ...sync.data })}</p> : null}
+      {sync.error ? <Alert tone="danger">{errorText(sync.error)}</Alert> : null}
+    </section>
+  );
+}
 
 /** The declared constraints with something in them, as they are saved. */
 function storedConstraints(definition: ResolverDefinition, values: ResolverConstraintValues): ResolverConstraintValues {
@@ -472,6 +492,8 @@ export function ResolverSheet({
         {definition?.syncTypes?.length ? (
           <ResolverSyncSection row={row} types={syncTypes} typeName={typeName} draft={sync} onChange={setSync} unsaved={syncUnsaved} />
         ) : null}
+
+        {row && definition?.deliveryTypes?.length ? <UpstreamSection row={row} /> : null}
 
         {definition?.secrets.length ? (
           <section className="stack">
