@@ -11,6 +11,7 @@ export const SITE_PREFERENCES = [
   "locale",
   "player",
   "sidebarLibrary",
+  "sidebarLeftMenuNav",
   "menuStyle",
   "desktopLayout",
   "layoutStyle",
@@ -42,7 +43,7 @@ export type SitePreference = (typeof SITE_PREFERENCES)[number];
 
 const LEGACY_LOCKED: readonly SitePreference[] = ["desktopLayout", "layoutStyle"];
 
-const BOOLEAN_PREFERENCES: readonly SitePreference[] = ["sidebarLibrary", "darkTabBar", "darkFrame", "fadingTabBar", "tableLines", "menuRing", "loadingBar", "menuFade", "staggeredTransitions", "headerFade", "headerParallax", "highContrast", "hideSoftDeletedEntities", "hideFutureEntities", "developerMode"];
+const BOOLEAN_PREFERENCES: readonly SitePreference[] = ["sidebarLibrary", "sidebarLeftMenuNav", "darkTabBar", "darkFrame", "fadingTabBar", "tableLines", "menuRing", "loadingBar", "menuFade", "staggeredTransitions", "headerFade", "headerParallax", "highContrast", "hideSoftDeletedEntities", "hideFutureEntities", "developerMode"];
 
 /** Preferences whose value is an object (per entity type). */
 const OBJECT_PREFERENCES: readonly SitePreference[] = ["entityHeaders"];
