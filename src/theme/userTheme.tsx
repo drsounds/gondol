@@ -201,8 +201,9 @@ export interface ShellSettings {
   savedIcon?: SavedIconStyle;
   /** Unset follows the site's default, else "always". */
   player?: PlayerVisibility;
-  /** "Your Library" under the desktop menu (the apps' sidebar panels). Unset follows the site's default, else shown. */
+  /** The menu in the left column of the desktop app (browsers and phones always have it). Unset follows the site's default, else shown. */
   sidebarLeftMenuNav?: boolean;
+  /** "Your Library" under the desktop menu (the apps' sidebar panels). Unset follows the site's default, else shown. */
   sidebarLibrary?: boolean;
   /** Unset follows the site's default, else "features". */
   menuStyle?: MenuStyle;
@@ -928,6 +929,7 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
       savedIcon: resolveSitePreference(siteLayout, "savedIcon", own.savedIcon),
       player: resolveSitePreference(siteLayout, "player", own.player),
       sidebarLibrary: resolveSitePreference(siteLayout, "sidebarLibrary", own.sidebarLibrary),
+      sidebarLeftMenuNav: resolveSitePreference(siteLayout, "sidebarLeftMenuNav", own.sidebarLeftMenuNav),
       menuStyle: resolveSitePreference(siteLayout, "menuStyle", own.menuStyle),
       sheetStyle: resolveSitePreference(siteLayout, "sheetStyle", own.sheetStyle),
       activeTab: resolveSitePreference(siteLayout, "activeTab", own.activeTab),

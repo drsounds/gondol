@@ -42,6 +42,7 @@ export function ShellSettings() {
     desktopLayout: !!useSitePreferenceLock("desktopLayout"),
     player: !!useSitePreferenceLock("player"),
     sidebarLibrary: !!useSitePreferenceLock("sidebarLibrary"),
+    sidebarLeftMenuNav: !!useSitePreferenceLock("sidebarLeftMenuNav"),
     menuStyle: !!useSitePreferenceLock("menuStyle"),
     savedIcon: !!useSitePreferenceLock("savedIcon"),
     sheetStyle: !!useSitePreferenceLock("sheetStyle"),
@@ -137,6 +138,19 @@ export function ShellSettings() {
         ))}
       </Select>
       <SiteLockHint preference="menuStyle" />
+      <div className="bungalow-field">
+        <label className="bungalow-check">
+          <input
+            type="checkbox"
+            checked={preferences.sidebarLeftMenuNav ?? true}
+            disabled={locked.sidebarLeftMenuNav}
+            onChange={(e) => update({ sidebarLeftMenuNav: e.target.checked })}
+          />
+          <span>{t("appearance.sidebarLeftMenuNav")}</span>
+        </label>
+        <span className="bungalow-help">{t("appearance.sidebarLeftMenuNav.hint")}</span>
+        <SiteLockHint preference="sidebarLeftMenuNav" />
+      </div>
       <div className="bungalow-field">
         <label className="bungalow-check">
           <input

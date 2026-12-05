@@ -48,6 +48,8 @@ export interface SiteLayout {
   player?: PlayerVisibility;
   /** Whether "Your Library" shows under the desktop menu. */
   sidebarLibrary?: boolean;
+  /** Whether the menu shows in the left column of the desktop app (browsers and phones always have it). */
+  sidebarLeftMenuNav?: boolean;
   /** Features in the menu, or apps leading to their features (MenuStyle). */
   menuStyle?: MenuStyle;
   darkTabBar?: boolean;
