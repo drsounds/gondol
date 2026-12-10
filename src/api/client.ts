@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { getInternalApp } from "../apps/registry";
 import { supabase } from "../supabase/client";
+import { DEVICE_HEADER, deviceKey } from "../devices/deviceKey";
 import type { McpTool, McpToolResult } from "./router";
 
 /**
@@ -41,7 +42,9 @@ export function setAppRouterScope(next: AppRouterScope): void {
 }
 
 function scopeHeaders(): Record<string, string> {
+  const device = deviceKey();
   return {
+    ...(device ? { [DEVICE_HEADER]: device } : {}),
     ...(scope.apps ? { "x-gondol-apps": scope.apps.join(",") } : {}),
     ...(scope.entityTypes ? { "x-gondol-entity-types": scope.entityTypes.join(",") } : {}),
   };

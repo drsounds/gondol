@@ -148,7 +148,9 @@ Guide: [Search and filters](../guide/search-and-filters.md).
 | `theme/userTheme` | `UserThemeProvider`, `useUserTheme`, `UserTheme`, `ThemeEngine`, `MATERIAL_PALETTES`, `FONT_OPTIONS`, `computeThemeVars`, `USER_THEME_INIT_SCRIPT`, `encodeTheme`, `decodeTheme` |
 | `theme/aeroTheme` | `AeroSettings`, `AERO_TASTES`, `aeroUserTheme` |
 | `theme/tuiTheme` | `TuiSettings`, `TuiColors`, `DOS_COLORS`, `MAINFRAME_COLORS`, `tuiUserTheme`, `tuiVars` |
-| `theme/useUserThemeSync` | Cross-device sync (used by `UserThemeProvider`) |
+| `theme/useUserThemeSync` | Cross-device sync with the account's or this device's own appearance (used by `UserThemeProvider`), `DeviceAppearance` |
+| `devices/device`, `devices/deviceKey`, `devices/useDevices` | `deviceKey`, `DEVICE_HEADER`, `describeDevice`, `registerDevice`, `useDeviceRegistration`, `useCurrentDevice`, `useDevices`, `Device` ([devices](../guide/devices.md)) |
+| `devices/DevicesPanel` | `DevicesPanel`: Account › Devices |
 | `theme/AppearanceSettings`, `theme/ShellSettings`, `theme/AeroThemeSettings`, `theme/TuiThemeSettings` | Settings screens |
 
 Guide: [Theming](../guide/theming.md).

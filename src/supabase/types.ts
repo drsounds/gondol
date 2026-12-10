@@ -65,6 +65,63 @@ export type GondolDatabase = {
         };
         Relationships: [];
       };
+      devices: {
+        Row: {
+          id: string;
+          user_id: string;
+          device_key: string;
+          name: string;
+          platform: string;
+          form_factor: string;
+          os: string | null;
+          browser: string | null;
+          user_agent: string | null;
+          appearance: Json | null;
+          first_seen_at: string;
+          last_seen_at: string;
+          created_at: string;
+          updated_at: string;
+          identifier: string;
+          slug: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          device_key?: string;
+          name?: string;
+          platform?: string;
+          form_factor?: string;
+          os?: string | null;
+          browser?: string | null;
+          user_agent?: string | null;
+          appearance?: Json | null;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          created_at?: string;
+          updated_at?: string;
+          identifier?: string;
+          slug?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          device_key?: string;
+          name?: string;
+          platform?: string;
+          form_factor?: string;
+          os?: string | null;
+          browser?: string | null;
+          user_agent?: string | null;
+          appearance?: Json | null;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          created_at?: string;
+          updated_at?: string;
+          identifier?: string;
+          slug?: string;
+        };
+        Relationships: [];
+      };
       user_themes: {
         Row: {
           accent_color: string | null;
@@ -112,6 +169,18 @@ export type GondolDatabase = {
       [_ in never]: never;
     };
     Functions: {
+      register_device: {
+        Args: {
+          p_device_key: string;
+          p_name?: string | null;
+          p_platform?: string;
+          p_form_factor?: string;
+          p_os?: string | null;
+          p_browser?: string | null;
+          p_user_agent?: string | null;
+        };
+        Returns: GondolDatabase["public"]["Tables"]["devices"]["Row"];
+      };
       entity_lifecycle_states: {
         Args: Record<PropertyKey, never>;
         Returns: {

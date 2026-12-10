@@ -106,3 +106,11 @@
 .app-settings__reset {
   margin-left: calc(-1 * var(--bungalow-space-2));
 }
+
+/* Account › Devices (devices/DevicesPanel.tsx): the name with a "This device" badge beside it. */
+.device-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

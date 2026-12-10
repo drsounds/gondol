@@ -51,8 +51,9 @@ const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
 const JWT_SECRET = env("JWT_SECRET") ?? env("SUPABASE_JWT_SECRET") ?? "";
 // `x-gondol-actor` always goes along: the AI chat and the agents name themselves in it (the entity
 // URI of the conversation or the agent) when they call a tool, so the app can log who did a write.
+// So does `x-gondol-device`, the device the call came from (gondol/devices).
 const FORWARD = [
-  ...new Set(["x-gondol-actor", ...(env("APP_ROUTER_FORWARD_HEADERS") ?? "").split(",").map((h) => h.trim().toLowerCase())]),
+  ...new Set(["x-gondol-actor", "x-gondol-device", ...(env("APP_ROUTER_FORWARD_HEADERS") ?? "").split(",").map((h) => h.trim().toLowerCase())]),
 ].filter(Boolean);
 
 const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

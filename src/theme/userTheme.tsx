@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { installMenuFade } from "../shell/menuFade";
 import { installStaggeredTransitions } from "../shell/staggeredTransitions";
 import { useUserThemeSync } from "./useUserThemeSync";
+import { useDeviceRegistration } from "../devices/device";
 import { setForcedTheme, useTheme, type Theme } from "./theme";
 import { accentColorVars, useAccentColor } from "./accentColor";
 import { setNavigationViewTransitions } from "../navigation/navigationProgress";
@@ -821,7 +822,10 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  // Cross-device sync via public.user_themes (see src/hooks/useUserThemeSync.ts).
+  // This device registers itself for the signed-in account (devices/device.ts); a device can keep
+  // an appearance of its own instead of the account's.
+  useDeviceRegistration();
+  // Cross-device sync via public.user_themes or this device's row (theme/useUserThemeSync.ts).
   useUserThemeSync({
     ready: hydrated,
     current: { mode, accentColor, engine, theme: userTheme, savedThemes },

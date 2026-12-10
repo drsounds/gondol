@@ -48,6 +48,7 @@ export default {
           { text: "Internationalization", link: "/guide/i18n" },
           { text: "Supabase", link: "/guide/supabase" },
           { text: "Sites", link: "/guide/sites" },
+          { text: "Devices", link: "/guide/devices" },
           { text: "Platform services", link: "/guide/platform" },
           { text: "App APIs (OpenAPI)", link: "/guide/api" },
           { text: "App functions and MCP", link: "/guide/functions" },
