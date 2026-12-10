@@ -210,9 +210,9 @@ and `useNavCollapsed`.
 
 Gondol's queries expect these in the app's Supabase project (typed in `src/supabase/types.ts`):
 
-- Tables: `app_settings`, `public_entities` and `user_themes` (and, with the ai app, `ai_conversations`, `ai_messages` and `ai_models`; with the streams app, `streams` and `stream_entries`; with the studio app, `lite_apps`, `lite_app_pages`, `lite_entity_types`, `lite_entity_relations` and `lite_records`).
+- Tables: `app_settings`, `devices`, `public_entities` and `user_themes` (and, with the ai app, `ai_conversations`, `ai_messages` and `ai_models`; with the streams app, `streams` and `stream_entries`; with the studio app, `lite_apps`, `lite_app_pages`, `lite_entity_types`, `lite_entity_relations` and `lite_records`).
 - Functions: `entity_lifecycle_states()`, `entity_slugs()`, `global_filter_excluded()`,
-  `search_entities()`, `set_entity_soft_deleted_at()` and `site_for_domain()`.
+  `register_device()`, `search_entities()`, `set_entity_soft_deleted_at()` and `site_for_domain()`.
 
 The migrations that create them live in the app (Spacify's `supabase/migrations/`).
 

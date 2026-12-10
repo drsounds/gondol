@@ -13,6 +13,7 @@ import { useI18n, type MessageKey } from "../../../../../../i18n/i18n";
 import type { DateRangeSearch } from "../../../../../../navigation/dateRangeSearch";
 import { useEntityModal } from "../../../../../../navigation/useEntityModal";
 import { EmptyState } from "../../../../../../shell/EmptyState";
+import { useDevices } from "../../../../../../devices/useDevices";
 import {
   formatDuration,
   sumEntries as sum,
@@ -449,6 +450,9 @@ function StreamSheet({
   const yang = sum(entries, "yang");
   const label = (uri: string) => (uri.trim() ? (labelFor(draftLabels ?? labels, uri) ?? uri.trim()) : null);
   const contextLabel = label(draft.context_uri);
+  // The device the stream was started on (the database fills streams.device_id from the request).
+  const devices = useDevices().data;
+  const deviceName = stream?.device_id ? devices?.find((d) => d.id === stream.device_id)?.name : undefined;
   const objectLabel = label(draft.object_uri) ?? contextLabel;
   const motivationLabel = label(draft.motivation_uri);
 
@@ -523,6 +527,12 @@ function StreamSheet({
               <dt>{t("streams.sourceLabel")}</dt>
               <dd>{t(`streams.source.${draft.source}` as MessageKey)}</dd>
             </div>
+            {deviceName ? (
+              <div>
+                <dt>{t("devices.device")}</dt>
+                <dd>{deviceName}</dd>
+              </div>
+            ) : null}
           </dl>
         </div>
       }

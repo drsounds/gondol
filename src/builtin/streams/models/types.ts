@@ -25,6 +25,8 @@ export type Stream = {
   position_seconds: number | null;
   /** How many of the action the stream records (default 1). */
   quantity: number;
+  /** The device it was started on (gondol/devices), set by the database from the request. */
+  device_id?: string | null;
   created_at: string;
   updated_at: string;
 };

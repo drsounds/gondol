@@ -1,5 +1,6 @@
 import { trackWrite } from "../navigation/writeActivity";
 import { recordDiagnostic } from "../hermes/diagnostics";
+import { DEVICE_HEADER, deviceKey } from "../devices/deviceKey";
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
@@ -23,6 +24,12 @@ export function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
     headers.set("apikey", supabaseKey);
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    // Database requests name this device, so streams and the audit trail know where a write came
+    // from (devices/device.ts). Only REST: edge functions list the headers they allow themselves.
+    if (url.includes("/rest/v1/") && !headers.has(DEVICE_HEADER)) {
+      const key = deviceKey();
+      if (key) headers.set(DEVICE_HEADER, key);
+    }
     const method = init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
     const start = performance.now();
     let status: number | null = null;
