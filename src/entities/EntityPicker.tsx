@@ -7,6 +7,7 @@ import { useSiteShows } from "../sites/sites";
 import { useEntityLifecycle } from "./lifecycle";
 import { useI18n, type MessageKey } from "../i18n/i18n";
 import { isUuid } from "./slugs";
+import { useSheetField } from "./SheetDraftContext";
 import { entityUriScheme, parseEntityUri, toEntityUri, type EntityType } from "./uri";
 
 /** Something an <EntityPicker/> can offer. */
@@ -192,6 +193,18 @@ export function EntityPicker(props: EntityPickerProps) {
       setOpen(false);
     }
   }
+
+  // Part of the sheet's unsaved changes, drafts and "Restore changes" (SheetDraftContext.tsx).
+  useSheetField<string | readonly string[] | null>(props.multiple ? props.value : (props.value ?? null), (next) => {
+    if (props.multiple) {
+      const list = Array.isArray(next) ? [...next] : [];
+      props.onChange(list, list.map((v) => toRef(v)).flatMap((r) => (r ? [describe(r)] : [])));
+    } else {
+      const value = typeof next === "string" ? next : null;
+      const ref = value ? toRef(value) : null;
+      props.onChange(value, ref ? describe(ref) : undefined);
+    }
+  });
 
   function remove(value: string) {
     if (props.multiple) {
