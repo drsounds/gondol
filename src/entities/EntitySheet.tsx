@@ -1,8 +1,12 @@
-import type { FormEvent, MouseEvent, ReactNode } from "react";
+import { useRef, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { ActionMenu, type MenuAction } from "./ActionMenu";
 import { EntityPlayButton } from "./EntityHeader";
 import { playEntity, useEntityPlayable } from "../playback/PlayerStage";
 import { useI18n } from "../i18n/i18n";
+import { Button } from "../design-system/bungalow-79d923";
+import { SheetDraftProviders, useSheetDraftController } from "./SheetDraftContext";
+import { sheetModeForPath } from "./sheetDraft";
 
 interface EntitySheetProps {
   title: ReactNode;
@@ -22,8 +26,17 @@ interface EntitySheetProps {
   entityName?: string;
   /** Extra entity actions for the header's "⋯" menu (save/delete stay in the footer). */
   actions?: MenuAction[];
+  /**
+   * Unsaved-changes tracking and draft autosave (see SheetDraftContext.tsx). On by default for
+   * routed create and edit sheets (a `new` or `edit` segment in the path); `false` turns it off,
+   * `true` turns it on for any other sheet with `onSubmit`.
+   */
+  draft?: boolean;
+  /** Where the draft is kept; defaults to the path. */
+  draftKey?: string;
   children: ReactNode;
 }
+
 
 /**
  * Shared create/edit modal shell: every panel's "create" and "edit" view is required to use this
@@ -31,23 +44,55 @@ interface EntitySheetProps {
  * Layout: full-width header, a two-column body (scrollable form left, fixed-dark preview right)
  * on wide screens, and a full-width footer with the primary save action bottom-right.
  */
-export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, preview, footer, onSubmit, uri, entityName, actions = [], children }: EntitySheetProps) {
-  const { t } = useI18n();
+export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, preview, footer, onSubmit, uri, entityName, actions = [], draft, draftKey, children }: EntitySheetProps) {
+  const { t, intlLocale } = useI18n();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const mode = sheetModeForPath(pathname);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const drafts = useSheetDraftController({
+    enabled: !!onSubmit && (draft ?? mode !== null),
+    requireChanges: mode === "edit",
+    draftKey: draftKey ?? pathname,
+    title: typeof title === "string" ? title : (ariaLabel ?? null),
+    path: pathname,
+    root: scrollRef,
+  });
   const playable = useEntityPlayable(uri);
   const name = entityName ?? (typeof title === "string" ? title : "");
   function stop(event: MouseEvent<HTMLDivElement>) {
     event.stopPropagation();
   }
 
+  const pending = drafts.pending;
   const body = (
     <div className="sheet__body">
-      <div className="sheet__scroll">{children}</div>
+      <div className="sheet__scroll" ref={scrollRef}>
+        {pending ? (
+          <div className="sheet__draft" role="status" data-sheet-draft="off">
+            <span>
+              {t("sheet.draftFound", {
+                time: new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(pending.updated_at)),
+              })}
+            </span>
+            <span className="sheet__draft-actions">
+              <Button type="button" size="sm" variant="ghost" onClick={drafts.discard}>
+                {t("sheet.discardDraft")}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={drafts.resume}>
+                {t("sheet.resumeDraft")}
+              </Button>
+            </span>
+          </div>
+        ) : null}
+        {children}
+      </div>
       {preview ? <div className="sheet__preview">{preview}</div> : null}
     </div>
   );
   const footerRow = footer ? <div className="sheet__footer">{footer}</div> : null;
 
   return (
+    <SheetDraftProviders value={drafts.state} registry={drafts.registry}>
     <div className="sheet-backdrop" onClick={onClose}>
       <div className={preview ? "sheet sheet--split" : "sheet"} role="dialog" aria-modal="true" aria-label={ariaLabel} onClick={stop}>
         <div className="sheet__header">
@@ -68,7 +113,7 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
           </div>
         </div>
         {onSubmit ? (
-          <form className="sheet__form-shell" onSubmit={onSubmit}>
+          <form className="sheet__form-shell" onSubmit={onSubmit} onSubmitCapture={drafts.onSubmitCapture}>
             {body}
             {footerRow}
           </form>
@@ -80,5 +125,6 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
         )}
       </div>
     </div>
+    </SheetDraftProviders>
   );
 }
