@@ -1,3 +1,4 @@
+import { controlSizeValue, controlSizeVars } from "./controlSizes";
 import type { EntityHeaderTypes, HeaderLayout, HeaderSubjects } from "../entities/entityHeaderSettings";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -178,6 +179,14 @@ export const SHEET_STYLES: SheetStyle[] = ["modal", "page"];
  * foreground colour on the background colour, as tabs used to be ("contrast"; data-active-tab). */
 export type ActiveTabStyle = "accent" | "contrast";
 export const ACTIVE_TAB_STYLES: ActiveTabStyle[] = ["accent", "contrast"];
+
+export {
+  CONTROL_SIZE_KEYS,
+  CONTROL_SIZE_RANGES,
+  controlSizeValue,
+  controlSizeVars,
+  type ControlSizeKey,
+} from "./controlSizes";
 /** Where the round play button sits in an entity's toolbar (EntityToolbar): first, before the like
  * ("start", the default), or last, at the far end ("end"; data-play-button). */
 export type PlayButtonPosition = "start" | "end";
@@ -218,6 +227,11 @@ export interface ShellSettings {
   activeTab?: ActiveTabStyle;
   /** Lines between the rows of data tables. Unset follows the site's default, else none. */
   tableLines?: boolean;
+  /** Text size (px) and padding (%) of buttons and fields (CONTROL_SIZE_RANGES). Unset follows the site's default, else the design system's. */
+  buttonTextSize?: number;
+  buttonPadding?: number;
+  fieldTextSize?: number;
+  fieldPadding?: number;
   /** A ring around the "⋯" menu buttons of rows and entity toolbars (data-menu-ring). Unset follows the site's default, else none. */
   menuRing?: boolean;
   /** Unset follows the site's default, else "start". */
@@ -460,6 +474,11 @@ const MANAGED_VARS = [
   "--button-text-transform",
   "--button-font-weight",
   "--font-weight",
+  // Control sizes (controlSizeVars())
+  "--button-font-size",
+  "--button-padding",
+  "--field-font-size",
+  "--field-padding",
   "--aero-tint",
   "--aero-accent",
   "--neon-glow",
@@ -647,6 +666,10 @@ function shellAttributesFor(shell: ShellSettings | null | undefined, engine: The
     "data-sheet-style": shell?.sheetStyle === "page" ? "page" : null,
     "data-active-tab": shell?.activeTab === "contrast" ? "contrast" : null,
     "data-table-lines": shell?.tableLines ? "" : null,
+    "data-button-metrics":
+      controlSizeValue("buttonTextSize", shell?.buttonTextSize) !== undefined || controlSizeValue("buttonPadding", shell?.buttonPadding) !== undefined ? "" : null,
+    "data-field-metrics":
+      controlSizeValue("fieldTextSize", shell?.fieldTextSize) !== undefined || controlSizeValue("fieldPadding", shell?.fieldPadding) !== undefined ? "" : null,
     "data-menu-ring": shell?.menuRing ? "" : null,
     "data-play-button": shell?.playButton === "end" ? "end" : null,
     "data-menu-fade": shell?.menuFade ? "" : null,
@@ -938,6 +961,10 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
       sheetStyle: resolveSitePreference(siteLayout, "sheetStyle", own.sheetStyle),
       activeTab: resolveSitePreference(siteLayout, "activeTab", own.activeTab),
       tableLines: resolveSitePreference(siteLayout, "tableLines", own.tableLines),
+      buttonTextSize: resolveSitePreference(siteLayout, "buttonTextSize", own.buttonTextSize),
+      buttonPadding: resolveSitePreference(siteLayout, "buttonPadding", own.buttonPadding),
+      fieldTextSize: resolveSitePreference(siteLayout, "fieldTextSize", own.fieldTextSize),
+      fieldPadding: resolveSitePreference(siteLayout, "fieldPadding", own.fieldPadding),
       menuRing: resolveSitePreference(siteLayout, "menuRing", own.menuRing),
       playButton: resolveSitePreference(siteLayout, "playButton", own.playButton),
       loadingBar: resolveSitePreference(siteLayout, "loadingBar", own.loadingBar),
@@ -990,6 +1017,8 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
         delete vars["--bungalow-color-primary-contrast"];
         Object.assign(vars, accentColorVars(effectiveAccent));
       }
+      // Control sizes hold in every engine and colour scheme.
+      Object.assign(vars, controlSizeVars(shell));
       return vars;
     };
     const attributes = attributesFor(activeTheme, shellAttributesFor(shell, appliedEngine));

@@ -68,6 +68,11 @@ export interface SiteLayout {
   activeTab?: ActiveTabStyle;
   /** Lines between the rows of data tables. */
   tableLines?: boolean;
+  /** Text size (px) and padding (%) of buttons and fields (theme/userTheme.ts's CONTROL_SIZE_RANGES). */
+  buttonTextSize?: number;
+  buttonPadding?: number;
+  fieldTextSize?: number;
+  fieldPadding?: number;
   /** A ring around the "⋯" menu buttons of rows and entity toolbars. */
   menuRing?: boolean;
   /** Where the play button sits in an entity's toolbar (PlayButtonPosition). */
