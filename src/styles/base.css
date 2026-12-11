@@ -124,7 +124,7 @@ body {
 /* ---- Control sizes (preferences buttonTextSize/buttonPadding/fieldTextSize/fieldPadding, theme/userTheme.tsx
    controlSizeVars()) ----
    Only while one is set (data-button-metrics, data-field-metrics), so the design system's own sizes are
-   untouched otherwise. A control's height is its text (line-height 1) plus the design system's vertical
+   untouched otherwise. A control's (minimum) height is its text (line-height 1) plus the design system's vertical
    space times the padding scale, so at 100 % and the default text size it is exactly the old height.
    :where() keeps these at two classes, so a control that sizes itself (an icon button) still wins. */
 .bungalow-button--sm { --button-pad-y: 0.46875rem; --button-pad-x: var(--bungalow-space-3); }
@@ -132,7 +132,9 @@ body {
 .bungalow-button--lg { --button-pad-y: 0.96875rem; --button-pad-x: var(--bungalow-space-5); }
 :where(:root[data-button-metrics]) .bungalow-button:is(.bungalow-button--sm, .bungalow-button--md, .bungalow-button--lg) {
   font-size: var(--button-font-size, 0.8125rem);
-  height: calc(1em + 2 * var(--button-pad-y) * var(--button-padding, 1));
+  /* A minimum, so a label that wraps on a narrow screen still fits. */
+  height: auto;
+  min-height: calc(1em + 2 * var(--button-pad-y) * var(--button-padding, 1));
   padding-inline: calc(var(--button-pad-x) * var(--button-padding, 1));
 }
 :where(:root[data-field-metrics]) :is(input.bungalow-input, select.bungalow-select) {
