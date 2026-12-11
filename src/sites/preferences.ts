@@ -22,6 +22,10 @@ export const SITE_PREFERENCES = [
   "sheetStyle",
   "activeTab",
   "tableLines",
+  "buttonTextSize",
+  "buttonPadding",
+  "fieldTextSize",
+  "fieldPadding",
   "menuRing",
   "playButton",
   "loadingBar",
@@ -45,6 +49,9 @@ const LEGACY_LOCKED: readonly SitePreference[] = ["desktopLayout", "layoutStyle"
 
 const BOOLEAN_PREFERENCES: readonly SitePreference[] = ["sidebarLibrary", "sidebarLeftMenuNav", "darkTabBar", "darkFrame", "fadingTabBar", "tableLines", "menuRing", "loadingBar", "menuFade", "staggeredTransitions", "headerFade", "headerParallax", "highContrast", "hideSoftDeletedEntities", "hideFutureEntities", "developerMode"];
 
+/** Preferences whose value is a number (the control sizes, theme/userTheme.ts's CONTROL_SIZE_RANGES). */
+const NUMBER_PREFERENCES: readonly SitePreference[] = ["buttonTextSize", "buttonPadding", "fieldTextSize", "fieldPadding"];
+
 /** Preferences whose value is an object (per entity type). */
 const OBJECT_PREFERENCES: readonly SitePreference[] = ["entityHeaders"];
 
@@ -54,6 +61,8 @@ export function sitePreferenceValue<K extends SitePreference>(layout: SiteLayout
   if (value == null || value === "") return undefined;
   if (OBJECT_PREFERENCES.includes(key)) {
     if (typeof value !== "object" || Array.isArray(value) || Object.keys(value as object).length === 0) return undefined;
+  } else if (NUMBER_PREFERENCES.includes(key)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   } else if (BOOLEAN_PREFERENCES.includes(key) ? typeof value !== "boolean" : typeof value !== "string") return undefined;
   return value;
 }
