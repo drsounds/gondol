@@ -6,6 +6,8 @@ import type { AppAction } from "../apps/types";
 import { useI18n } from "../i18n/i18n";
 import { useSite } from "../sites/sites";
 import type { LayoutScope } from "./layout";
+import type { ViewComponent } from "./components";
+import { AddElementSheet } from "./ElementSheets";
 
 /**
  * The page's customize mode: views on screen register here (<CustomizableView/>), the Customize
@@ -19,6 +21,8 @@ interface RegisteredView {
   reset: (scope: LayoutScope) => void;
   /** Whether the scope stores a layout for it (Reset is offered then). */
   customized: (scope: LayoutScope) => boolean;
+  /** Adds a component at the end of the view (customize/components.ts). */
+  add?: (component: ViewComponent) => void;
 }
 
 interface CustomizeValue {
@@ -129,6 +133,8 @@ function CustomizeBar({
     if (scope === "site" && !canSaveForSite) setScope("user");
   }, [scope, canSaveForSite, setScope]);
   const customized = views.some((view) => view.customized(scope));
+  const [adding, setAdding] = useState(false);
+  const targets = views.filter((view) => view.add);
   const reset = () => {
     if (!window.confirm(scope === "site" ? t("customize.resetSiteConfirm") : t("customize.resetConfirm"))) return;
     for (const view of views) view.reset(scope);
@@ -145,12 +151,27 @@ function CustomizeBar({
         </Select>
       ) : null}
       <span className="customize-bar__spacer" />
+      {targets.length ? (
+        <Button size="sm" variant="outline" onClick={() => setAdding(true)} data-tour="customize-add">
+          <Icon name="plus" /> {t("customize.add")}
+        </Button>
+      ) : null}
       <Button size="sm" variant="outline" onClick={reset} disabled={!customized}>
         {t("customize.reset")}
       </Button>
       <Button size="sm" tone="primary" onClick={onDone}>
         {t("customize.done")}
       </Button>
+      {adding ? (
+        <AddElementSheet
+          targets={targets.map((view) => ({ id: view.id, title: view.title }))}
+          onClose={() => setAdding(false)}
+          onAdd={(viewId, component) => {
+            targets.find((view) => view.id === viewId)?.add?.(component);
+            setAdding(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

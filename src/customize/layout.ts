@@ -161,3 +161,55 @@ export function resolveLayout(
   }
   return { layout: null, scope: "default" };
 }
+
+/**
+ * A new element's id: the component's own id (after its app) with a number, unique in the view,
+ * e.g. `playlist`, `playlist-2`.
+ */
+export function newElementId(component: string, elements: readonly { id: string }[]): string {
+  const base = (component.split(".").pop() || "element").replace(/[^\w-]/g, "-").slice(0, 100) || "element";
+  const taken = new Set(elements.map((element) => element.id));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+/** The elements with a component added at `at` (default: last). */
+export function addElement(
+  elements: readonly PlacedElement[],
+  component: string,
+  { at, props, title, id }: { at?: number; props?: Record<string, unknown>; title?: string; id?: string } = {},
+): PlacedElement[] {
+  const element: PlacedElement = { id: id && ID.test(id) && !elements.some((e) => e.id === id) ? id : newElementId(component, elements), component, isDefault: false };
+  if (props && Object.keys(props).length) element.props = props;
+  if (title?.trim()) element.title = title.trim();
+  const next = [...elements];
+  next.splice(at === undefined ? next.length : Math.max(0, Math.min(at, next.length)), 0, element);
+  return next;
+}
+
+/** The elements without an added one; the view's own elements can only be hidden. */
+export function removeElement(elements: readonly PlacedElement[], id: string): PlacedElement[] {
+  return elements.filter((element) => element.id !== id || element.isDefault);
+}
+
+/** The elements with one's heading and settings changed (empty ones are dropped). */
+export function updateElement(
+  elements: readonly PlacedElement[],
+  id: string,
+  { title, props }: { title?: string | null; props?: Record<string, unknown> | null },
+): PlacedElement[] {
+  return elements.map((element) => {
+    if (element.id !== id) return element;
+    const next: PlacedElement = { ...element };
+    if (title !== undefined) {
+      if (title && title.trim()) next.title = title.trim();
+      else delete next.title;
+    }
+    if (props !== undefined) {
+      const kept = props ? Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined && v !== null && v !== "")) : {};
+      if (Object.keys(kept).length) next.props = kept;
+      else delete next.props;
+    }
+    return next;
+  });
+}

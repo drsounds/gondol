@@ -35,5 +35,45 @@
       "art": { "iconName": "playlist", "hue": 141 },
       "source": { "table": "playlists", "columns": "id, name", "label": "name" }
     }
-  }
+  },
+  "components": [
+    {
+      "id": "playlist",
+      "name": {
+        "en": "Playlist",
+        "sv": "Spellista"
+      },
+      "description": {
+        "en": "The items of a playlist, in its order.",
+        "sv": "En spellistas objekt, i dess ordning."
+      },
+      "iconName": "playlist",
+      "order": 30,
+      "props": [
+        {
+          "key": "playlist",
+          "type": "entity",
+          "entityTypes": [
+            "playlist"
+          ],
+          "required": true,
+          "label": {
+            "en": "Playlist",
+            "sv": "Spellista"
+          }
+        },
+        {
+          "key": "limit",
+          "type": "number",
+          "label": {
+            "en": "How many",
+            "sv": "Hur många"
+          },
+          "default": 10,
+          "min": 1,
+          "max": 100
+        }
+      ]
+    }
+  ]
 }

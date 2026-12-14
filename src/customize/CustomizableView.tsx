@@ -1,25 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Icon } from "../design-system/bungalow-79d923";
 import { useI18n } from "../i18n/i18n";
 import { useCustomize } from "./CustomizeContext";
+import { componentName, missingProps, useViewComponents, withDefaultProps, type ViewComponent, type ViewComponentProps } from "./components";
+import { SkeletonRows } from "../shell/Skeleton";
+import { ElementSettingsButton, ElementSettingsSheet } from "./ElementSheets";
 import {
+  addElement,
   isDefaultLayout,
   LAYOUT_SCOPES,
   mergeLayout,
   moveElement,
   parseLayout,
+  removeElement,
   setElementHidden,
   toLayout,
+  updateElement,
+  type ViewLayout,
   type LayoutScope,
   type PlacedElement,
 } from "./layout";
 import { useSaveViewLayout, useViewLayout } from "./viewLayouts";
 
-/** One of a view's own elements: its id (stable: layouts store it), its name and what it draws. */
+/**
+ * One of a view's own elements: its id (stable: layouts store it), its name and what it draws:
+ * the page's own `node`, or a `component` (`<app>.<id>`, customize/components.ts) with its settings.
+ */
 export interface ViewElement {
   id: string;
   title: string;
-  node: ReactNode;
+  node?: ReactNode;
+  component?: string;
+  props?: Record<string, unknown>;
+}
+
+/**
+ * Where a view keeps its layout when it isn't the shared `view_layouts` overrides: a custom view's
+ * own row. Every change is saved whole; there are no scopes and no reset.
+ */
+export interface ViewLayoutStore {
+  layout: unknown;
+  save: (layout: ViewLayout) => void;
+  /** Whether the user may change it. */
+  editable?: boolean;
 }
 
 export interface CustomizableViewProps {
@@ -30,6 +53,10 @@ export interface CustomizableViewProps {
   /** Its elements, in their default order. */
   elements: ViewElement[];
   className?: string;
+  /** Keep the layout here instead of in the overrides (a custom view's own row). */
+  store?: ViewLayoutStore;
+  /** Shown when the view has no element to show (a new custom view). */
+  empty?: ReactNode;
 }
 
 /** How long a finger rests on an element before it can be dragged (the row menus' hold is the same idea). */
@@ -45,24 +72,31 @@ const HOLD_SLOP = 8;
  * handle, on touch screens by holding it for half a second, and ↑/↓ on the handle move it too.
  * Every change is saved at once.
  */
-export function CustomizableView({ view, title, elements, className }: CustomizableViewProps) {
-  const { t } = useI18n();
+export function CustomizableView({ view, title, elements, className, store, empty }: CustomizableViewProps) {
+  const { t, locale } = useI18n();
   const customize = useCustomize();
-  const editing = !!customize?.editing;
+  const canEdit = !store || store.editable !== false;
+  const editing = !!customize?.editing && canEdit;
   const scope: LayoutScope = customize?.scope ?? "user";
-  const state = useViewLayout(view);
+  const overrides = useViewLayout(view, { enabled: !store });
+  const storeLayout = useMemo(() => (store ? parseLayout(store.layout) : null), [store]);
+  const state = store ? { ...overrides, layout: storeLayout, stored: {} as typeof overrides.stored } : overrides;
+  const components = useViewComponents();
+  const componentById = useMemo(() => new Map(components.map((component) => [component.id, component])), [components]);
+  const [settingsFor, setSettingsFor] = useState<string | null>(null);
   const save = useSaveViewLayout(view);
   const defaults = useMemo(() => elements.map((element) => element.id), [elements]);
   const defaultsKey = defaults.join("\n");
 
   // While customizing a scope, it starts from what that scope (or a less specific one) stores.
   const editingLayout = useMemo(() => {
+    if (store) return storeLayout;
     for (const s of LAYOUT_SCOPES.slice(LAYOUT_SCOPES.indexOf(scope))) {
       const layout = parseLayout(state.stored[s]);
       if (layout) return layout;
     }
     return null;
-  }, [scope, state.stored]);
+  }, [scope, state.stored, store, storeLayout]);
   const shown = useMemo(
     () => mergeLayout(defaults, editing ? editingLayout : state.layout),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +110,10 @@ export function CustomizableView({ view, title, elements, className }: Customiza
   const scopeIdOf = useCallback((s: LayoutScope) => state.scopeIds[s] ?? null, [state.scopeIds]);
   const persist = useCallback(
     (next: PlacedElement[]) => {
+      if (store) {
+        store.save(toLayout(next));
+        return;
+      }
       const scopeId = scopeIdOf(scope);
       if (!scopeId) return;
       // A scope that would just repeat the defaults stores nothing, unless a less specific scope differs.
@@ -83,7 +121,7 @@ export function CustomizableView({ view, title, elements, className }: Customiza
       const layout = isDefaultLayout(defaults, next) && !fallback ? null : toLayout(next);
       save.mutate({ scope, scopeId, layout });
     },
-    [defaults, save, scope, scopeIdOf, state.stored],
+    [defaults, save, scope, scopeIdOf, state.stored, store],
   );
 
   // Register with the page, so the Customize button shows and Reset reaches this view.
@@ -91,21 +129,32 @@ export function CustomizableView({ view, title, elements, className }: Customiza
   stateRef.current = state;
   const saveRef = useRef(save);
   saveRef.current = save;
+  const orderRef = useRef<PlacedElement[]>([]);
+  const persistLatest = useRef<(next: PlacedElement[]) => void>(() => {});
+  orderRef.current = order;
+  persistLatest.current = persist;
   const register = customize?.register;
   // Registered again when what is stored changes, so the edit bar's Reset follows it.
   const storedKey = JSON.stringify(state.stored);
   useEffect(() => {
-    if (!register) return;
+    if (!register || !canEdit) return;
     return register({
       id: view,
       title,
-      customized: (s) => !!parseLayout(stateRef.current.stored[s]),
+      customized: (s) => !store && !!parseLayout(stateRef.current.stored[s]),
       reset: (s) => {
+        if (store) return;
         const scopeId = stateRef.current.scopeIds[s];
         if (scopeId) saveRef.current.mutate({ scope: s, scopeId, layout: null });
       },
+      add: (component: ViewComponent) => {
+        const next = addElement(orderRef.current, component.id);
+        persistLatest.current(next);
+        // A component with settings opens them at once.
+        if (component.props.length) setSettingsFor(next[next.length - 1].id);
+      },
     });
-  }, [register, view, title, storedKey]);
+  }, [register, view, title, storedKey, canEdit, !!store]);
 
   // Dragging: the dragged element's id and the pointer; the order follows the pointer live.
   const listRef = useRef<HTMLDivElement>(null);
@@ -264,6 +313,9 @@ export function CustomizableView({ view, title, elements, className }: Customiza
   };
 
   const byId = useMemo(() => new Map(elements.map((element) => [element.id, element])), [elements]);
+  const settingsElement = settingsFor ? order.find((element) => element.id === settingsFor) : undefined;
+  const settingsComponentId = settingsElement ? (byId.get(settingsElement.id)?.component ?? settingsElement.component) : undefined;
+  const settingsComponent = settingsComponentId ? componentById.get(settingsComponentId) : undefined;
   const classes = ["customizable-view", editing ? "customizable-view--editing" : "", className ?? ""].filter(Boolean).join(" ");
   const first = customize?.views[0] === view;
 
@@ -272,10 +324,23 @@ export function CustomizableView({ view, title, elements, className }: Customiza
       <div ref={listRef} className="customizable-view__elements">
         {order.map((element, index) => {
           const own = byId.get(element.id);
-          // Added components arrive with phase 2's component registry; until then they draw nothing.
-          if (!own) return null;
-          if (!editing) return element.hidden ? null : <div key={element.id} data-customize-id={element.id} className="customize-slot">{own.node}</div>;
-          const name = element.title ?? own.title;
+          const componentId = own ? own.component : element.component;
+          const component = componentId ? componentById.get(componentId) : undefined;
+          // An element the user added whose app is off (or not on this site) waits until it's back.
+          if (!own && !component && !editing) return null;
+          const props = withDefaultProps(component, element.props ?? own?.props);
+          const name = element.title ?? own?.title ?? componentName(component, locale, t("customize.unavailable"));
+          const missing = component ? missingProps(component, props) : [];
+          const body = own?.node ?? (component ? (
+            missing.length ? (
+              editing ? <p className="customize-element__missing muted">{t("customize.needsSettings")}</p> : null
+            ) : (
+              <ComponentSlot component={component} props={props} viewId={view} elementId={element.id} title={name} source={element.source} />
+            )
+          ) : (
+            <p className="customize-element__missing muted">{t("customize.unavailableHint")}</p>
+          ));
+          if (!editing) return element.hidden || body === null ? null : <div key={element.id} data-customize-id={element.id} className="customize-slot">{body}</div>;
           return (
             <section
               key={element.id}
@@ -307,24 +372,55 @@ export function CustomizableView({ view, title, elements, className }: Customiza
                 </button>
                 <span className="customize-element__name">{name}</span>
                 {element.hidden ? <span className="customize-element__badge">{t("customize.hidden")}</span> : null}
-                <button
-                  type="button"
-                  className="customize-element__toggle"
-                  aria-pressed={!element.hidden}
-                  aria-label={element.hidden ? t("customize.show", { name }) : t("customize.hide", { name })}
-                  title={element.hidden ? t("customize.show", { name }) : t("customize.hide", { name })}
-                  onClick={() => persist(setElementHidden(order, element.id, !element.hidden))}
-                >
-                  <Icon name="eye" />
-                </button>
+                {component ? <ElementSettingsButton name={name} onClick={() => setSettingsFor(element.id)} /> : null}
+                {!element.isDefault && !component ? (
+                  <button
+                    type="button"
+                    className="customize-element__toggle"
+                    aria-label={t("customize.removeNamed", { name })}
+                    title={t("customize.removeNamed", { name })}
+                    onClick={() => persist(removeElement(order, element.id))}
+                  >
+                    <Icon name="recycle-bin" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="customize-element__toggle"
+                    aria-pressed={!element.hidden}
+                    aria-label={element.hidden ? t("customize.show", { name }) : t("customize.hide", { name })}
+                    title={element.hidden ? t("customize.show", { name }) : t("customize.hide", { name })}
+                    onClick={() => persist(setElementHidden(order, element.id, !element.hidden))}
+                  >
+                    <Icon name="eye" />
+                  </button>
+                )}
               </header>
               <div className="customize-element__content" inert>
-                {own.node}
+                {body}
               </div>
             </section>
           );
         })}
       </div>
+      {!order.some((element) => !element.hidden) && !editing ? empty ?? null : null}
+      {editing && !order.length ? <div className="customize-empty muted">{t("customize.emptyHint")}</div> : null}
+      {settingsElement && settingsComponent ? (
+        <ElementSettingsSheet
+          component={settingsComponent}
+          title={settingsElement.title}
+          props={settingsElement.props ?? byId.get(settingsElement.id)?.props}
+          onClose={() => setSettingsFor(null)}
+          onRemove={settingsElement.isDefault ? undefined : () => {
+            persist(removeElement(order, settingsElement.id));
+            setSettingsFor(null);
+          }}
+          onSave={({ title: heading, props }) => {
+            persist(updateElement(order, settingsElement.id, { title: heading, props }));
+            setSettingsFor(null);
+          }}
+        />
+      ) : null}
       {!editing && first && customize ? (
         <div className="customize-entry">
           <button type="button" className="customize-entry__button" onClick={() => customize.setEditing(true)}>
@@ -334,6 +430,31 @@ export function CustomizableView({ view, title, elements, className }: Customiza
       ) : null}
     </div>
   );
+}
+
+/** A placed component, kept apart so a component that throws doesn't take the page with it. */
+function ComponentSlot({ component, ...props }: { component: ViewComponent } & ViewComponentProps) {
+  const Drawn = component.Component;
+  return (
+    <ComponentBoundary name={component.id}>
+      <Suspense fallback={<SkeletonRows />}>
+        <Drawn {...props} />
+      </Suspense>
+    </ComponentBoundary>
+  );
+}
+
+class ComponentBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(`[customize] component ${this.props.name} failed`, error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 /** The nearest ancestor that scrolls vertically, else the page. */

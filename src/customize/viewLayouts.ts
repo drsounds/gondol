@@ -25,12 +25,12 @@ export interface ViewLayoutsState {
   loading: boolean;
 }
 
-export function useViewLayout(viewId: string): ViewLayoutsState {
+export function useViewLayout(viewId: string, { enabled = true }: { enabled?: boolean } = {}): ViewLayoutsState {
   const scopeIds = useSettingsScopeIds();
   const ids = [scopeIds.user, scopeIds.workspace, scopeIds.site].filter((id): id is string => !!id);
   const query = useQuery({
     queryKey: [...viewLayoutsKey(viewId), scopeIds.user, scopeIds.workspace, scopeIds.site],
-    enabled: !!scopeIds.user && !!viewId,
+    enabled: enabled && !!scopeIds.user && !!viewId,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("view_layouts").select("scope, scope_id, layout").eq("view_id", viewId).in("scope_id", ids);

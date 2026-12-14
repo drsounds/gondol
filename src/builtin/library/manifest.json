@@ -24,5 +24,59 @@
       ],
       "browse": { "label": "nav.library", "iconName": "like-fill", "hue": 330, "order": 40 }
     }
+  ],
+  "components": [
+    {
+      "id": "items",
+      "name": {
+        "en": "Your Library",
+        "sv": "Ditt bibliotek"
+      },
+      "description": {
+        "en": "What you saved or pinned, newest first.",
+        "sv": "Det du sparat eller fäst, nyast först."
+      },
+      "iconName": "like",
+      "order": 20,
+      "props": [
+        {
+          "key": "list",
+          "type": "select",
+          "label": {
+            "en": "Show",
+            "sv": "Visa"
+          },
+          "default": "saved",
+          "required": true,
+          "options": [
+            {
+              "value": "saved",
+              "label": {
+                "en": "Saved",
+                "sv": "Sparat"
+              }
+            },
+            {
+              "value": "pinned",
+              "label": {
+                "en": "Pinned",
+                "sv": "Fäst"
+              }
+            }
+          ]
+        },
+        {
+          "key": "limit",
+          "type": "number",
+          "label": {
+            "en": "How many",
+            "sv": "Hur många"
+          },
+          "default": 8,
+          "min": 1,
+          "max": 50
+        }
+      ]
+    }
   ]
 }

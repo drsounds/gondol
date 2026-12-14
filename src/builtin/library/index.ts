@@ -19,6 +19,9 @@ export const libraryApp = defineApp({
   pages: {
     library: () => import("./features/library/src/pages/LibraryPage").then((m) => m.LibraryPage),
   },
+  components: {
+    items: lazyWidget(() => import("./components/LibraryComponent").then((m) => m.default)),
+  },
   widgets: {
     sidebarPanelWidgets: [
       (props: AppSidebarWidgetProps) => createElement(SidebarLibrary, { onOpenUri: props.onOpenUri ?? (() => {}), collapsed: props.collapsed ?? false }),
