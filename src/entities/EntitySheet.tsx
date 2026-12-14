@@ -186,7 +186,7 @@ export function EntitySheet({
     <div className="sheet-backdrop" onClick={onClose}>
       <div className={preview ? "sheet sheet--split" : "sheet"} role="dialog" aria-modal="true" aria-label={ariaLabel} onClick={stop}>
         <div className="sheet__header">
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
             <h2 className="panel-title">{title}</h2>
             {subtitle ? <p className="muted">{subtitle}</p> : null}
           </div>
