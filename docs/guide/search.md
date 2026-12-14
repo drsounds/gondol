@@ -18,6 +18,15 @@ gondolApps({ dir: "apps", builtin: ["search"] });
 The feature is `hiddenFromNav`: the shell's chrome search field opens it, and a host that wants a
 menu item for it adds one itself.
 
+Typing never re-renders the host's view per keystroke: the chrome field (`useChromeSearch` +
+`ChromeSearchForm`) and the page's own field keep the text locally and write `?q=` once typing
+pauses (200 ms; Enter writes it at once). From another page the chrome field first fetches the
+results (`searchQueryOptions()`, `gondol/search/searchQuery`, at most 1.5 s) and preloads the page's
+code on focus, so /search opens with its results instead of blanking the view. Earlier results stay
+while the next ones load. A host renders feature pages through `FeaturePage`
+(`gondol/apps/components/FeaturePage`), whose Suspense keeps a lazy page's first load in the content
+area.
+
 ## Browse tiles
 
 Every app can put a tile on the browse grid. A manifest feature does it with `browse`:
