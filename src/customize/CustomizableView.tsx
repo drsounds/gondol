@@ -92,6 +92,8 @@ export function CustomizableView({ view, title, elements, className }: Customiza
   const saveRef = useRef(save);
   saveRef.current = save;
   const register = customize?.register;
+  // Registered again when what is stored changes, so the edit bar's Reset follows it.
+  const storedKey = JSON.stringify(state.stored);
   useEffect(() => {
     if (!register) return;
     return register({
@@ -103,13 +105,14 @@ export function CustomizableView({ view, title, elements, className }: Customiza
         if (scopeId) saveRef.current.mutate({ scope: s, scopeId, layout: null });
       },
     });
-  }, [register, view, title]);
+  }, [register, view, title, storedKey]);
 
   // Dragging: the dragged element's id and the pointer; the order follows the pointer live.
   const listRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string; pointerId: number } | null>(null);
+  const drag = useRef<{ id: string; pointerId: number; startY: number } | null>(null);
   const hold = useRef<{ timer: number; pointerId: number; x: number; y: number; id: string } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const lastY = useRef(0);
 
   const targetIndex = (clientY: number, id: string, list: PlacedElement[]) => {
     const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>(":scope > [data-customize-id]") ?? []);
@@ -122,15 +125,11 @@ export function CustomizableView({ view, title, elements, className }: Customiza
     return Math.min(index, list.length - 1);
   };
 
-  const startDrag = (id: string, pointerId: number, target: Element) => {
-    drag.current = { id, pointerId };
+  const startDrag = (id: string, pointerId: number, clientY: number) => {
+    drag.current = { id, pointerId, startY: clientY };
+    lastY.current = clientY;
     setDraggingId(id);
     setDraft(order);
-    try {
-      (target as HTMLElement).setPointerCapture(pointerId);
-    } catch {
-      // The pointer may already be gone.
-    }
   };
 
   const cancelHold = () => {
@@ -144,13 +143,13 @@ export function CustomizableView({ view, title, elements, className }: Customiza
     if (fromHandle) {
       event.preventDefault();
       event.stopPropagation();
-      startDrag(id, event.pointerId, event.currentTarget);
+      startDrag(id, event.pointerId, event.clientY);
       return;
     }
     if (event.pointerType === "mouse") return;
     // Touch and pen: hold still to pick the element up, so a swipe still scrolls the page.
-    const target = event.currentTarget;
     const pointerId = event.pointerId;
+    const startY = event.clientY;
     cancelHold();
     hold.current = {
       pointerId,
@@ -160,42 +159,95 @@ export function CustomizableView({ view, title, elements, className }: Customiza
       timer: window.setTimeout(() => {
         hold.current = null;
         navigator.vibrate?.(10);
-        startDrag(id, pointerId, target);
+        startDrag(id, pointerId, startY);
       }, HOLD_MS),
     };
   };
 
-  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const pending = hold.current;
-    if (pending && pending.pointerId === event.pointerId && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > HOLD_SLOP) cancelHold();
+  const follow = (clientY: number) => {
     const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    event.preventDefault();
+    if (!current) return;
     setDraft((list) => {
       const base = list ?? order;
       const from = base.findIndex((element) => element.id === current.id);
-      const to = targetIndex(event.clientY, current.id, base);
+      const to = targetIndex(clientY, current.id, base);
       return from === to || from < 0 ? base : moveElement(base, from, to);
     });
   };
 
-  const endDrag = (event: ReactPointerEvent<HTMLElement>, commit: boolean) => {
-    if (hold.current?.pointerId === event.pointerId) cancelHold();
-    const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    drag.current = null;
-    setDraggingId(null);
-    const next = draft;
-    setDraft(null);
-    if (commit && next && next.map((e) => e.id).join("\n") !== shown.map((e) => e.id).join("\n")) persist(next);
+  // Before a hold has picked an element up, moving the finger means scrolling.
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const pending = hold.current;
+    if (pending && pending.pointerId === event.pointerId && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > HOLD_SLOP) cancelHold();
   };
 
-  // While an element is held on a touch screen the page must not scroll under it.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+  const endDrag = (pointerId: number, commit: boolean) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== pointerId) return;
+    drag.current = null;
+    setDraggingId(null);
+    const next = draftRef.current;
+    setDraft(null);
+    const ids = (list: PlacedElement[]) => list.map((e) => e.id).join("\n");
+    if (commit && next && ids(next) !== ids(shownRef.current)) persistRef.current(next);
+  };
+  const endDragRef = useRef(endDrag);
+  endDragRef.current = endDrag;
+
+  // While an element is held on a touch screen the page must not scroll under it; near the top or
+  // bottom edge of what scrolls, it scrolls by itself so an element can go anywhere on a long page.
+  const followRef = useRef(follow);
+  followRef.current = follow;
   useEffect(() => {
     if (!draggingId) return;
     const stop = (event: TouchEvent) => event.preventDefault();
     document.addEventListener("touchmove", stop, { passive: false });
-    return () => document.removeEventListener("touchmove", stop);
+    // The page listens rather than the element: reordering moves the element in the DOM, which
+    // would drop a pointer capture.
+    const move = (event: PointerEvent) => {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      lastY.current = event.clientY;
+      followRef.current(event.clientY);
+    };
+    const up = (event: PointerEvent) => endDragRef.current(event.pointerId, true);
+    const cancel = (event: PointerEvent) => endDragRef.current(event.pointerId, false);
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    const scroller = scrollParent(listRef.current);
+    let frame = 0;
+    const tick = () => {
+      const bounds = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+      const y = lastY.current;
+      const edge = 64;
+      // Not before the pointer has moved, or picking up an element near an edge would scroll at once.
+      if (!drag.current || Math.abs(y - drag.current.startY) < HOLD_SLOP * 2) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      const speed = y < bounds.top + edge ? -Math.ceil((bounds.top + edge - y) / 4) : y > bounds.bottom - edge ? Math.ceil((y - bounds.bottom + edge) / 4) : 0;
+      if (speed) {
+        const before = scroller.scrollTop;
+        scroller.scrollTop += speed;
+        if (scroller.scrollTop !== before) followRef.current(y);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("touchmove", stop);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+    };
   }, [draggingId]);
   useEffect(() => () => cancelHold(), []);
 
@@ -238,8 +290,8 @@ export function CustomizableView({ view, title, elements, className }: Customiza
               aria-label={name}
               onPointerDown={(event) => onPointerDown(event, element.id, false)}
               onPointerMove={onPointerMove}
-              onPointerUp={(event) => endDrag(event, true)}
-              onPointerCancel={(event) => endDrag(event, false)}
+              onPointerUp={cancelHold}
+              onPointerCancel={cancelHold}
               onContextMenu={(event) => event.preventDefault()}
             >
               <header className="customize-element__bar">
@@ -282,6 +334,15 @@ export function CustomizableView({ view, title, elements, className }: Customiza
       ) : null}
     </div>
   );
+}
+
+/** The nearest ancestor that scrolls vertically, else the page. */
+function scrollParent(node: HTMLElement | null): HTMLElement {
+  for (let el = node?.parentElement ?? null; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowY;
+    if ((overflow === "auto" || overflow === "scroll" || overflow === "overlay") && el.scrollHeight > el.clientHeight) return el;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
 function GripIcon() {

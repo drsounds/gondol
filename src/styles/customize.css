@@ -32,10 +32,6 @@
 .customize-element.is-hidden {
   opacity: 0.45;
 }
-.customize-element.is-hidden .customize-element__content {
-  max-height: 6rem;
-  overflow: hidden;
-}
 .customize-element.is-dragging {
   border-style: solid;
   border-color: var(--bungalow-color-primary);
@@ -163,4 +159,16 @@
   .customize-element {
     transition: none;
   }
+}
+
+.customizable-view--editing .customize-element.is-hidden .customize-element__content {
+  max-height: 6rem;
+}
+
+/* While customizing, long elements are cut short so the whole page fits in a few screens. */
+.customizable-view--editing .customize-element__content {
+  max-height: 14rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
