@@ -173,6 +173,13 @@ export function useDynamicRoute(pathname: string): DynamicRouteMatch | null {
   );
 }
 
+/** An app's home widget as an element of a customizable view: its id stays the same across releases. */
+export interface OverviewElement {
+  id: string;
+  app: InternalAppBundle;
+  Widget: ComponentType<AppOverviewWidgetProps>;
+}
+
 /**
  * Returns all extension widgets and providers exported by currently active apps.
  */
@@ -182,6 +189,8 @@ export function useActiveAppWidgets() {
   return useMemo(() => {
     const overviewHeadWidgets: ComponentType<AppOverviewWidgetProps>[] = [];
     const overviewWidgets: ComponentType<AppOverviewWidgetProps>[] = [];
+    const overviewHeadElements: OverviewElement[] = [];
+    const overviewElements: OverviewElement[] = [];
     const sidebarNavWidgets: ComponentType<AppSidebarWidgetProps>[] = [];
     const sidebarPanelWidgets: ComponentType<AppSidebarWidgetProps>[] = [];
     const sidebarWidgets: ComponentType<AppSidebarWidgetProps>[] = [];
@@ -196,9 +205,15 @@ export function useActiveAppWidgets() {
       if (bundle.widgets) {
         if (bundle.widgets.overviewHeadWidgets) {
           overviewHeadWidgets.push(...bundle.widgets.overviewHeadWidgets);
+          bundle.widgets.overviewHeadWidgets.forEach((Widget, index) =>
+            overviewHeadElements.push({ id: `${bundle.id}.overview-head${index ? `-${index + 1}` : ""}`, app: bundle, Widget }),
+          );
         }
         if (bundle.widgets.overviewWidgets) {
           overviewWidgets.push(...bundle.widgets.overviewWidgets);
+          bundle.widgets.overviewWidgets.forEach((Widget, index) =>
+            overviewElements.push({ id: `${bundle.id}.overview${index ? `-${index + 1}` : ""}`, app: bundle, Widget }),
+          );
         }
         if (bundle.widgets.sidebarNavWidgets) {
           sidebarNavWidgets.push(...bundle.widgets.sidebarNavWidgets);
@@ -232,6 +247,8 @@ export function useActiveAppWidgets() {
 
     return {
       overviewWidgets: [...overviewHeadWidgets, ...overviewWidgets],
+      /** The same widgets with stable ids (`<app>.overview`), for a customizable home view. */
+      overviewElements: [...overviewHeadElements, ...overviewElements],
       sidebarNavWidgets,
       sidebarPanelWidgets,
       sidebarWidgets,

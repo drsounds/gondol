@@ -41,6 +41,42 @@ export type GondolDatabase = {
         };
         Relationships: [];
       };
+      view_layouts: {
+        Row: {
+          id: string;
+          user_id: string;
+          scope: string;
+          scope_id: string;
+          view_id: string;
+          layout: Json;
+          schema_version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          scope: string;
+          scope_id: string;
+          view_id: string;
+          layout: Json;
+          schema_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          scope?: string;
+          scope_id?: string;
+          view_id?: string;
+          layout?: Json;
+          schema_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       public_entities: {
         Row: {
           id: string;
