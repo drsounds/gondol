@@ -13,8 +13,71 @@
   --button-font-weight: 800;
 }
 
-.sheet__scroll form {
-   grid-template-columns: 1fr !important;
+/* Sheets list their fields one per row, in a single column, on every screen size. */
+.sheet__scroll :is(form, .form-grid) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* A sheet's steps (EntitySheet `steps`): a numbered sequence centred under the title. Hidden steps
+   stay in the form so it keeps their values. */
+.sheet__header:has(.sheet__steps) { flex-wrap: wrap; }
+.sheet__steps {
+  align-items: center;
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--bungalow-space-1) var(--bungalow-space-2);
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  order: 3;
+  padding: 0;
+}
+.sheet__step { align-items: center; display: flex; gap: var(--bungalow-space-2); }
+.sheet__step + .sheet__step::before {
+  border-top: 1px solid var(--bungalow-color-muted);
+  content: "";
+  display: block;
+  opacity: 0.6;
+  width: var(--bungalow-space-4);
+}
+.sheet__step button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--bungalow-radius-pill);
+  color: var(--bungalow-color-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.875rem;
+  gap: var(--bungalow-space-2);
+  padding: var(--bungalow-space-1) var(--bungalow-space-2) var(--bungalow-space-1) var(--bungalow-space-1);
+}
+.sheet__step button:hover { background: var(--bungalow-color-surface-strong); color: var(--bungalow-color-ink); }
+.sheet__step-number {
+  align-items: center;
+  border: 1px solid var(--bungalow-color-muted);
+  border-radius: 50%;
+  display: inline-flex;
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  height: 1.5rem;
+  justify-content: center;
+  width: 1.5rem;
+}
+.sheet__step.is-done .sheet__step-number { border-color: var(--bungalow-color-primary); color: var(--bungalow-color-primary); }
+.sheet__step.is-current button { color: var(--bungalow-color-ink); font-weight: 700; }
+.sheet__step.is-current .sheet__step-number {
+  background: var(--bungalow-color-primary);
+  border-color: var(--bungalow-color-primary);
+  color: var(--bungalow-color-primary-contrast);
+}
+.sheet-step[hidden] { display: none !important; }
+@media (max-width: 40rem) {
+  /* Phones: the step names would wrap; the current one is enough. */
+  .sheet__step:not(.is-current) .sheet__step-label { display: none; }
 }
 
 body {

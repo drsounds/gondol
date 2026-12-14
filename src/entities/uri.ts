@@ -173,12 +173,14 @@ export function entitySectionPath(type: EntityType, key: string, section: string
 /** Public path -> in-app path: /supplier/acme/edit -> /suppliers/acme/edit, /suppliers/acme -> /entity/supplier/acme. */
 export function toInternalPath(pathname: string): string {
   const [, first, key, rest, ...more] = pathname.replace(/\/+$/, "").split("/");
-  if (!first || !key || more.length > 0) return pathname;
+  // An edit sheet's step (`/supplier/acme/edit/payment`, entities/sheetSteps.ts) rides along.
+  const step = rest === "edit" && more.length === 1 && /^[\w-]+$/.test(more[0]) ? `/${more[0]}` : "";
+  if (!first || !key || (more.length > 0 && !step)) return pathname;
   if (rest !== undefined && rest !== "edit" && !isEntitySection(rest)) return pathname;
   const { routes } = compile();
   for (const route of routes) {
     if (route.slug === first && isKey(`/${first}`, key)) {
-      if (rest === "edit") return route.edit ? route.edit(key) : entityViewPath(route.type, key);
+      if (rest === "edit") return route.edit ? `${route.edit(key)}${step}` : entityViewPath(route.type, key);
       // Sub-views (/creator/x/books, /creator/x/about) only exist on the generic page.
       if (rest !== undefined) return route.view ? pathname : entitySectionPath(route.type, key, rest);
       return entityViewPath(route.type, key);
@@ -209,8 +211,10 @@ export function toPublicPath(pathname: string): string {
     if (!route.slug) continue;
     for (const [parts, suffix] of [[route.editParts, "/edit"], [route.viewParts, ""]] as const) {
       if (!parts) continue;
-      const m = new RegExp(`^${esc(parts[0])}(${KEY})${esc(parts[1])}/?$`).exec(pathname);
-      if (m && isKey(parts[0].replace(/\/$/, ""), m[1])) return `/${route.slug}/${m[1]}${suffix}`;
+      // An edit sheet's step stays on the end (entities/sheetSteps.ts).
+      const step = suffix ? "(?:/([\\w-]+))?" : "";
+      const m = new RegExp(`^${esc(parts[0])}(${KEY})${esc(parts[1])}${step}/?$`).exec(pathname);
+      if (m && isKey(parts[0].replace(/\/$/, ""), m[1])) return `/${route.slug}/${m[1]}${suffix}${m[2] ? `/${m[2]}` : ""}`;
     }
   }
   return pathname;
