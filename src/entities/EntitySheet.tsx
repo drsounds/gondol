@@ -1,5 +1,5 @@
-import { useRef, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ActionMenu, type MenuAction } from "./ActionMenu";
 import { EntityPlayButton } from "./EntityHeader";
 import { playEntity, useEntityPlayable } from "../playback/PlayerStage";
@@ -7,6 +7,9 @@ import { useI18n } from "../i18n/i18n";
 import { Button } from "../design-system/bungalow-79d923";
 import { SheetDraftProviders, useSheetDraftController } from "./SheetDraftContext";
 import { sheetModeForPath } from "./sheetDraft";
+import { SheetStepsContext, type SheetStepDef, type SheetStepsState } from "./SheetStep";
+import { sheetStepPath, splitSheetStep } from "./sheetSteps";
+import type { DateRangeSearch } from "../navigation/dateRangeSearch";
 
 interface EntitySheetProps {
   title: ReactNode;
@@ -32,8 +35,15 @@ interface EntitySheetProps {
    * `true` turns it on for any other sheet with `onSubmit`.
    */
   draft?: boolean;
-  /** Where the draft is kept; defaults to the path. */
+  /** Where the draft is kept; defaults to the path (without the step). */
   draftKey?: string;
+  /**
+   * Groups the form's fields into steps: each `<SheetStep step=…>` in `children` holds one step's
+   * fields. The steps show as a sequence centred under the title; the footer's `<FormActions/>`
+   * gets "Back" on the left and "Next: <step>" until the last step, which reads "Submit" (create)
+   * or "Change" (edit). On a routed sheet each step is a URL: `…/new/<step>`, `…/edit/<step>`.
+   */
+  steps?: SheetStepDef[];
   children: ReactNode;
 }
 
@@ -44,11 +54,31 @@ interface EntitySheetProps {
  * Layout: full-width header, a two-column body (scrollable form left, fixed-dark preview right)
  * on wide screens, and a full-width footer with the primary save action bottom-right.
  */
-export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, preview, footer, onSubmit, uri, entityName, actions = [], draft, draftKey, children }: EntitySheetProps) {
+export function EntitySheet({
+  title,
+  subtitle,
+  onClose,
+  closeLabel,
+  ariaLabel,
+  preview,
+  footer,
+  onSubmit,
+  uri,
+  entityName,
+  actions = [],
+  draft,
+  draftKey,
+  steps = [],
+  children,
+}: EntitySheetProps) {
   const { t, intlLocale } = useI18n();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const fullPath = useRouterState({ select: (s) => s.location.pathname });
+  // The sheet's own path; a step is one more segment after `new`/`edit` (sheetSteps.ts).
+  const { base: pathname, step: stepInPath } = splitSheetStep(fullPath);
   const mode = sheetModeForPath(pathname);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const drafts = useSheetDraftController({
     enabled: !!onSubmit && (draft ?? mode !== null),
     requireChanges: mode === "edit",
@@ -57,6 +87,65 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
     path: pathname,
     root: scrollRef,
   });
+
+  // Steps: on a routed sheet the one in the URL, else the first; a sheet without a route of its
+  // own (no `new`/`edit` segment) keeps its step here.
+  const stepped = steps.length > 1;
+  const [localStep, setLocalStep] = useState<string | null>(null);
+  const routed = mode !== null;
+  const wanted = routed ? stepInPath : localStep;
+  const index = stepped ? Math.max(0, steps.findIndex((s) => s.key === wanted)) : 0;
+  const goTo = (key: string) => {
+    if (!routed) setLocalStep(key);
+    else navigate({ to: sheetStepPath(pathname, key), search: (prev: DateRangeSearch) => prev } as Parameters<typeof navigate>[0]);
+  };
+  const stepState: SheetStepsState | null = stepped
+    ? {
+        steps,
+        index,
+        current: steps[index].key,
+        mode: mode === "edit" ? "edit" : "create",
+        goTo,
+        back: index > 0 ? () => goTo(steps[index - 1].key) : null,
+      }
+    : null;
+  const currentKey = stepState?.current;
+  useEffect(() => {
+    scrollRef.current?.scrollTo?.({ top: 0 });
+  }, [currentKey]);
+
+  /** The form's invalid fields, in order; only those of `step` when given. */
+  const invalidFields = (step?: string) => {
+    const form = formRef.current;
+    if (!form) return [];
+    const all = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea")];
+    return all.filter((el) => !el.disabled && !el.checkValidity() && (!step || el.closest<HTMLElement>("[data-sheet-step]")?.dataset.sheetStep === step));
+  };
+  const report = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) => {
+    const step = el.closest<HTMLElement>("[data-sheet-step]")?.dataset.sheetStep;
+    if (step && step !== currentKey) goTo(step);
+    // After the step is shown, so the browser can point at the field.
+    window.setTimeout(() => el.reportValidity(), 50);
+  };
+
+  /**
+   * Before the last step the submit button moves on ("Next: <step>") once the step's fields are
+   * valid; on the last step it submits, after showing the first invalid field of any step.
+   */
+  const onSubmitCapture = (event: FormEvent<HTMLFormElement>) => {
+    if (stepState) {
+      const last = stepState.index === steps.length - 1;
+      const invalid = invalidFields(last ? undefined : stepState.current);
+      if (!last || invalid.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (invalid.length) report(invalid[0]);
+        else goTo(steps[stepState.index + 1].key);
+        return;
+      }
+    }
+    drafts.onSubmitCapture();
+  };
   const playable = useEntityPlayable(uri);
   const name = entityName ?? (typeof title === "string" ? title : "");
   function stop(event: MouseEvent<HTMLDivElement>) {
@@ -93,6 +182,7 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
 
   return (
     <SheetDraftProviders value={drafts.state} registry={drafts.registry}>
+    <SheetStepsContext.Provider value={stepState}>
     <div className="sheet-backdrop" onClick={onClose}>
       <div className={preview ? "sheet sheet--split" : "sheet"} role="dialog" aria-modal="true" aria-label={ariaLabel} onClick={stop}>
         <div className="sheet__header">
@@ -111,9 +201,21 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
               </svg>
             </button>
           </div>
+          {stepState ? (
+            <ol className="sheet__steps" aria-label={t("sheet.steps")}>
+              {steps.map((s, i) => (
+                <li key={s.key} className={`sheet__step${i === index ? " is-current" : ""}${i < index ? " is-done" : ""}`}>
+                  <button type="button" aria-current={i === index ? "step" : undefined} onClick={() => goTo(s.key)}>
+                    <span className="sheet__step-number">{i + 1}</span>
+                    <span className="sheet__step-label">{s.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : null}
         </div>
         {onSubmit ? (
-          <form className="sheet__form-shell" onSubmit={onSubmit} onSubmitCapture={drafts.onSubmitCapture}>
+          <form className="sheet__form-shell" ref={formRef} noValidate={stepped || undefined} onSubmit={onSubmit} onSubmitCapture={onSubmitCapture}>
             {body}
             {footerRow}
           </form>
@@ -125,6 +227,7 @@ export function EntitySheet({ title, subtitle, onClose, closeLabel, ariaLabel, p
         )}
       </div>
     </div>
+    </SheetStepsContext.Provider>
     </SheetDraftProviders>
   );
 }

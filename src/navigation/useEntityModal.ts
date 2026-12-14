@@ -1,6 +1,7 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import type { DateRangeSearch } from "./dateRangeSearch";
 import { useSiteOffers } from "../sites/capabilities";
+import { splitSheetStep } from "../entities/sheetSteps";
 
 /**
  * Where closing an edit sheet goes back to when it was opened from somewhere other than its list,
@@ -37,7 +38,8 @@ export function useEntityModal(listPath: string, closePath: string = listPath): 
   openEdit: (id: string) => void;
   close: () => void;
 } {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // A sheet with steps adds the step after `new`/`edit` (entities/sheetSteps.ts); it's the same sheet.
+  const pathname = splitSheetStep(useRouterState({ select: (s) => s.location.pathname })).base;
   const navigate = useNavigate();
   const newPath = `${listPath}/new`;
   const editPrefix = `${listPath}/`;
