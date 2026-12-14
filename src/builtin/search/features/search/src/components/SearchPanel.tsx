@@ -16,6 +16,9 @@ import { deactivateSearchField, searchFieldProps, useSearchFieldActive } from ".
 import { toEntityUri, type EntityType } from "../../../../../../entities/uri";
 import { byOrder, searchSectionsHook, type SearchBrowseTile } from "../../../../../../apps/shellHooks";
 import { useResolutions } from "../../../../../../apps/contributions";
+import { MenuResults } from "./MenuResults";
+import { useMenuSearch } from "../../../../../../search/useMenuSearch";
+import type { MenuMatch } from "../../../../../../search/menuSearch";
 
 interface Props {
   /** Opens an entity by its URI (the shell's resolver, which also handles shell-sheet types). */
@@ -121,6 +124,14 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
   const all = debouncedQ ? siteFilter(results.data ?? []) : [];
   const types = [...new Set(all.map((r) => r.entity_type))];
   const filtered = typeFilter ? all.filter((r) => r.entity_type === typeFilter) : all;
+  // The menu's apps and features that match, at once (no request); not under a type's chip.
+  const menuMatches = useMenuSearch(debouncedQ);
+  const shownMenu = typeFilter ? [] : menuMatches;
+
+  function openMenu(match: MenuMatch) {
+    deactivateSearchField();
+    navigate({ to: match.path, search: (prev: SearchRouteSearch) => ({ ...prev, q: undefined, type: undefined }) } as Parameters<typeof navigate>[0]);
+  }
 
   function open(result: RecentItem) {
     const next = [result, ...readRecent().filter((r) => !(r.entity_type === result.entity_type && r.entity_id === result.entity_id))];
@@ -221,10 +232,11 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
             ))}
           </div>
 
+          <MenuResults key={debouncedQ} matches={shownMenu} onOpen={openMenu} />
           {results.error ? <Alert tone="danger">{t("search.error")}</Alert> : null}
           {results.isPending && debouncedQ ? (
             <SkeletonRows label={t("search.searching")} />
-          ) : filtered.length === 0 && debouncedQ ? (
+          ) : filtered.length === 0 && debouncedQ && shownMenu.length > 0 ? null : filtered.length === 0 && debouncedQ ? (
             <div className="search-empty">
               <h2 className="search-empty__title">{t("search.noResults", { query: debouncedQ })}</h2>
               <p className="muted">{t("search.noResultsHint")}</p>

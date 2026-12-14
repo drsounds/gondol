@@ -27,6 +27,19 @@ while the next ones load. A host renders feature pages through `FeaturePage`
 (`gondol/apps/components/FeaturePage`), whose Suspense keeps a lazy page's first load in the content
 area.
 
+## Apps and features
+
+Above the entity results, **Apps and features** lists the menu's apps and pages whose name matches
+(then, weaker, the app and page name together, the path and the description; case and diacritics
+ignored, every word must match; the manifest's names in every locale match too, so "kalender" finds Calendar). It reads the menu's own entries, `useAppNavigation()`, through
+`useMenuSearch(query)` (`gondol/search/useMenuSearch`; the pure matcher is `searchMenu()` in
+`gondol/search/menuSearch`), so an app that is off or that the site leaves out, a feature the site
+doesn't offer (roles and aspects), a developer-only page outside developer mode and a
+`hiddenFromNav` page never show, while App Studio and remote apps' pages do. An app opens its
+default page; a page that is just its app isn't listed twice. Matching is local, so these rows show
+at once while the entity results load, and a query matching only apps shows no "No results". A type
+chip hides them.
+
 ## Browse tiles
 
 Every app can put a tile on the browse grid. A manifest feature does it with `browse`:
