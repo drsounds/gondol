@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isDefaultLayout, mergeLayout, moveElement, parseLayout, resolveLayout, setElementHidden, toLayout } from "./layout";
+import { addElement, isDefaultLayout, mergeLayout, moveElement, parseLayout, removeElement, resolveLayout, setElementHidden, toLayout, updateElement } from "./layout";
 
 const defaults = ["a", "b", "c"];
 
@@ -63,4 +63,31 @@ test("resolveLayout picks the most specific scope", () => {
   expect(resolveLayout({ site: ["b"], user: ["c"] })).toEqual({ layout: { version: 1, elements: [{ id: "c" }] }, scope: "user" });
   expect(resolveLayout({ site: ["b"], user: "broken" }).scope).toBe("site");
   expect(resolveLayout({}).scope).toBe("default");
+});
+
+describe("adding and changing elements", () => {
+  const base = mergeLayout(["a", "b"], null);
+  test("adds a component with a unique id", () => {
+    const once = addElement(base, "playlists.playlist");
+    const twice = addElement(once, "playlists.playlist", { props: { limit: 5 } });
+    expect(twice.map((e) => e.id)).toEqual(["a", "b", "playlist", "playlist-2"]);
+    expect(twice[3]).toMatchObject({ component: "playlists.playlist", props: { limit: 5 }, isDefault: false });
+  });
+  test("removes only added elements", () => {
+    const added = addElement(base, "views.note");
+    expect(removeElement(added, "a").map((e) => e.id)).toEqual(["a", "b", "note"]);
+    expect(removeElement(added, "note").map((e) => e.id)).toEqual(["a", "b"]);
+  });
+  test("updates heading and settings, dropping empty ones", () => {
+    const added = addElement(base, "views.note");
+    const changed = updateElement(added, "note", { title: " Hej ", props: { text: "x", empty: "" } });
+    expect(changed[2]).toMatchObject({ title: "Hej", props: { text: "x" } });
+    const cleared = updateElement(changed, "note", { title: "", props: {} });
+    expect(cleared[2].title).toBeUndefined();
+    expect(cleared[2].props).toBeUndefined();
+  });
+  test("added elements survive a merge", () => {
+    const layout = toLayout(addElement(base, "views.note"));
+    expect(mergeLayout(["a", "b"], layout).map((e) => e.id)).toEqual(["a", "b", "note"]);
+  });
 });

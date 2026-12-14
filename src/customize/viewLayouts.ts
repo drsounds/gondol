@@ -1,8 +1,9 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../supabase/client";
 import { useSettingsScopeIds } from "../settings/settings";
 import type { Json } from "../supabase/types";
-import { LAYOUT_VERSION, resolveLayout, type LayoutScope, type ViewLayout } from "./layout";
+import { applyLayoutOrder, LAYOUT_VERSION, resolveLayout, type LayoutScope, type ViewLayout } from "./layout";
 
 /**
  * Stored layouts of customizable views (./layout.ts), in the host's `view_layouts` table: one row
@@ -25,12 +26,12 @@ export interface ViewLayoutsState {
   loading: boolean;
 }
 
-export function useViewLayout(viewId: string): ViewLayoutsState {
+export function useViewLayout(viewId: string, { enabled = true }: { enabled?: boolean } = {}): ViewLayoutsState {
   const scopeIds = useSettingsScopeIds();
   const ids = [scopeIds.user, scopeIds.workspace, scopeIds.site].filter((id): id is string => !!id);
   const query = useQuery({
     queryKey: [...viewLayoutsKey(viewId), scopeIds.user, scopeIds.workspace, scopeIds.site],
-    enabled: !!scopeIds.user && !!viewId,
+    enabled: enabled && !!scopeIds.user && !!viewId,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("view_layouts").select("scope, scope_id, layout").eq("view_id", viewId).in("scope_id", ids);
@@ -77,6 +78,52 @@ export function useSaveViewLayout(viewId: string) {
         return next;
       });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: viewLayoutsKey(viewId) }),
+    // Everything under view-layouts: lists that read several views at once (the menu) follow too.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["gondol", "view-layouts"] }),
   });
 }
+
+/**
+ * The layouts in effect for every view whose id starts with `prefix` (the menu: `menu` and
+ * `menu:<app>`), by view id, for lists that order many things at once without a hook per view.
+ */
+export function useViewLayoutsWithPrefix(prefix: string): Map<string, ViewLayout> {
+  const scopeIds = useSettingsScopeIds();
+  const ids = [scopeIds.user, scopeIds.workspace, scopeIds.site].filter((id): id is string => !!id);
+  const query = useQuery({
+    queryKey: ["gondol", "view-layouts", `prefix:${prefix}`, scopeIds.user, scopeIds.workspace, scopeIds.site],
+    enabled: !!scopeIds.user && !!prefix,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("view_layouts")
+        .select("scope, scope_id, view_id, layout")
+        .like("view_id", `${prefix.replace(/[%_\\]/g, (c) => `\\${c}`)}%`)
+        .in("scope_id", ids);
+      if (error) throw error;
+      const byView: Record<string, Partial<Record<LayoutScope, unknown>>> = {};
+      for (const row of data ?? []) {
+        const scope = row.scope as LayoutScope;
+        if (scopeIds[scope] !== row.scope_id) continue;
+        (byView[row.view_id] ??= {})[scope] = row.layout;
+      }
+      return byView;
+    },
+  });
+  return useMemo(() => {
+    const map = new Map<string, ViewLayout>();
+    for (const [viewId, stored] of Object.entries(query.data ?? {})) {
+      const { layout } = resolveLayout(stored);
+      if (layout) map.set(viewId, layout);
+    }
+    return map;
+  }, [query.data]);
+}
+
+/** `items` ordered (and filtered) by the view's layout in effect. */
+export function useCustomizedOrder<T>(viewId: string, items: readonly T[], idOf: (item: T) => string): T[] {
+  const { layout } = useViewLayout(viewId);
+  return useMemo(() => applyLayoutOrder(items, idOf, layout), [items, idOf, layout]);
+}
+
+export { applyLayoutOrder };

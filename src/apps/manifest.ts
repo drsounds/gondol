@@ -385,6 +385,77 @@ export const manifestServiceSchema = z.union([
   z.object({ ...serviceIdentity, ...privacyServiceFields, ...runtimeServiceFields }).strict(),
 ]);
 
+const componentId = z.string().regex(/^[A-Za-z0-9][\w-]*$/, "letters, digits, - and _ only");
+
+/**
+ * A setting of a view component (customize/components.ts), edited in the element's settings sheet:
+ * text, a number, a switch, a choice, or entities picked with the EntityPicker (`entity`, a spacify:
+ * URI or several).
+ */
+export const manifestComponentPropSchema = z
+  .object({
+    key: z.string().regex(/^[A-Za-z][\w]*$/, "letters, digits and _ only"),
+    type: z.enum(["text", "longText", "number", "checkbox", "select", "entity"]),
+    label: localized,
+    description: localized.optional(),
+    required: z.boolean().optional(),
+    default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    options: z
+      .array(z.object({ value: z.string(), label: localized }).strict())
+      .optional()
+      .meta({ description: "The choices of a `select`." }),
+    entityTypes: z.array(z.string()).optional().meta({ description: "For `entity`: the types that can be picked (default any)." }),
+    multiple: z.boolean().optional().meta({ description: "For `entity`: several entities, a list of URIs." }),
+    min: z.number().optional(),
+    max: z.number().optional(),
+  })
+  .strict();
+
+/**
+ * A component users can place in customizable views ("Add element"): its code is defineApp's
+ * `components`, by id. Its id in layouts is `<app>.<id>`.
+ */
+export const manifestComponentSchema = z
+  .object({
+    id: componentId,
+    name: localized,
+    description: localized.optional(),
+    iconName: iconName.optional(),
+    feature: id.optional().meta({ description: "The feature it belongs to (sites and app activation); default the app's defaultFeatureId." }),
+    views: z
+      .array(z.string().min(1))
+      .optional()
+      .meta({ description: "The views it can be placed in: ids, or prefixes ending in `*` (`entity:*`). Default every view." }),
+    props: z.array(manifestComponentPropSchema).optional(),
+    order: z.number().optional().meta({ description: "Position in the Add element picker (ascending)." }),
+  })
+  .strict();
+
+/** An element of a declared view: a component (this app's `id`, or another's `<app>.<id>`) with its settings. */
+export const manifestViewElementSchema = z
+  .object({
+    id: z.string().regex(/^[A-Za-z0-9][\w.:-]*$/, "letters, digits, -, _, . and : only"),
+    component: z.string().min(1),
+    title: localized.optional(),
+    props: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+/**
+ * A view the app declares as data: elements made of components, which users customize like any
+ * view and can start a custom view from. Its id is `<app>.<id>`.
+ */
+export const manifestViewSchema = z
+  .object({
+    id: componentId,
+    name: localized,
+    description: localized.optional(),
+    iconName: iconName.optional(),
+    feature: id.optional(),
+    elements: z.array(manifestViewElementSchema).min(1),
+  })
+  .strict();
+
 export const appManifestSchema = z
   .object({
     $schema: z.string().optional(),
@@ -435,9 +506,32 @@ export const appManifestSchema = z
     api: appApiSchema.optional(),
     functions: appFunctionsSchema.optional(),
     mcp: appMcpSchema.optional(),
+    components: z
+      .array(manifestComponentSchema)
+      .optional()
+      .meta({ description: "Components users can place in customizable views (code in defineApp's `components`)." }),
+    views: z
+      .array(manifestViewSchema)
+      .optional()
+      .meta({ description: "Views made of components, declared as data; users customize them and start custom views from them." }),
   })
   .strict()
   .superRefine((manifest, ctx) => {
+    const componentIds = new Set<string>();
+    for (const [index, component] of (manifest.components ?? []).entries()) {
+      if (componentIds.has(component.id)) ctx.addIssue({ code: "custom", path: ["components", index, "id"], message: `duplicate component id "${component.id}"` });
+      componentIds.add(component.id);
+      if (component.feature && !manifest.features.some((f) => f.id === component.feature)) {
+        ctx.addIssue({ code: "custom", path: ["components", index, "feature"], message: `no feature "${component.feature}"` });
+      }
+    }
+    for (const [index, view] of (manifest.views ?? []).entries()) {
+      for (const [e, element] of view.elements.entries()) {
+        if (!element.component.includes(".") && !componentIds.has(element.component)) {
+          ctx.addIssue({ code: "custom", path: ["views", index, "elements", e, "component"], message: `no component "${element.component}" in this app` });
+        }
+      }
+    }
     const features = new Set<string>();
     const actions = new Set<string>();
     const createKeys = new Set<string>();
@@ -538,6 +632,9 @@ export type ManifestResolver = z.infer<typeof manifestResolverSchema>;
 export type ManifestResolverConstraint = z.infer<typeof manifestResolverConstraintSchema>;
 export type ManifestResolverSecret = z.infer<typeof manifestResolverSecretSchema>;
 export type ManifestResolverEndpoint = z.infer<typeof manifestResolverEndpointSchema>;
+export type ManifestComponent = z.infer<typeof manifestComponentSchema>;
+export type ManifestComponentProp = z.infer<typeof manifestComponentPropSchema>;
+export type ManifestView = z.infer<typeof manifestViewSchema>;
 
 /** Validates a manifest.json, throwing an error that names the app and every problem. */
 export function parseManifest(json: unknown): AppManifest {

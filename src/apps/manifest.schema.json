@@ -3988,6 +3988,310 @@
         }
       },
       "additionalProperties": false
+    },
+    "components": {
+      "description": "Components users can place in customizable views (code in defineApp's `components`).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w-]*$"
+          },
+          "name": {
+            "description": "Text per locale (`en` required, e.g. `sv`).",
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "en"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "Text per locale (`en` required, e.g. `sv`).",
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "en"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "iconName": {
+            "description": "A glyph of the bungalow icon font (IconName).",
+            "type": "string",
+            "minLength": 1
+          },
+          "feature": {
+            "description": "The feature it belongs to (sites and app activation); default the app's defaultFeatureId.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w.-]*$"
+          },
+          "views": {
+            "description": "The views it can be placed in: ids, or prefixes ending in `*` (`entity:*`). Default every view.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "props": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][\\w]*$"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "longText",
+                    "number",
+                    "checkbox",
+                    "select",
+                    "entity"
+                  ]
+                },
+                "label": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "description": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "default": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "options": {
+                  "description": "The choices of a `select`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "Text per locale (`en` required, e.g. `sv`).",
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "entityTypes": {
+                  "description": "For `entity`: the types that can be picked (default any).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "multiple": {
+                  "description": "For `entity`: several entities, a list of URIs.",
+                  "type": "boolean"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "type",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "order": {
+            "description": "Position in the Add element picker (ascending).",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "views": {
+      "description": "Views made of components, declared as data; users customize them and start custom views from them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w-]*$"
+          },
+          "name": {
+            "description": "Text per locale (`en` required, e.g. `sv`).",
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "en"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "Text per locale (`en` required, e.g. `sv`).",
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "en"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "iconName": {
+            "description": "A glyph of the bungalow icon font (IconName).",
+            "type": "string",
+            "minLength": 1
+          },
+          "feature": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][\\w.-]*$"
+          },
+          "elements": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.:-]*$"
+                },
+                "component": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "description": "Text per locale (`en` required, e.g. `sv`).",
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "props": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "id",
+                "component"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "elements"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

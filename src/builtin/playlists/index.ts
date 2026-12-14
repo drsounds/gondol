@@ -1,4 +1,4 @@
-import { defineApp } from "../../apps/defineApp";
+import { defineApp, lazyWidget } from "../../apps/defineApp";
 import manifest from "./manifest.json";
 
 /**
@@ -14,6 +14,9 @@ export const playlistsApp = defineApp({
   manifest,
   pages: {
     playlists: () => import("./features/playlists/src/pages/PlaylistsPage").then((m) => m.PlaylistsPage),
+  },
+  components: {
+    playlist: lazyWidget(() => import("./components/PlaylistComponent").then((m) => m.default)),
   },
 });
 

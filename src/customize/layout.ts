@@ -161,3 +161,74 @@ export function resolveLayout(
   }
   return { layout: null, scope: "default" };
 }
+
+/**
+ * A new element's id: the component's own id (after its app) with a number, unique in the view,
+ * e.g. `playlist`, `playlist-2`.
+ */
+export function newElementId(component: string, elements: readonly { id: string }[]): string {
+  const base = (component.split(".").pop() || "element").replace(/[^\w-]/g, "-").slice(0, 100) || "element";
+  const taken = new Set(elements.map((element) => element.id));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+/** The elements with a component added at `at` (default: last). */
+export function addElement(
+  elements: readonly PlacedElement[],
+  component: string,
+  { at, props, title, id }: { at?: number; props?: Record<string, unknown>; title?: string; id?: string } = {},
+): PlacedElement[] {
+  const element: PlacedElement = { id: id && ID.test(id) && !elements.some((e) => e.id === id) ? id : newElementId(component, elements), component, isDefault: false };
+  if (props && Object.keys(props).length) element.props = props;
+  if (title?.trim()) element.title = title.trim();
+  const next = [...elements];
+  next.splice(at === undefined ? next.length : Math.max(0, Math.min(at, next.length)), 0, element);
+  return next;
+}
+
+/** The elements without an added one; the view's own elements can only be hidden. */
+export function removeElement(elements: readonly PlacedElement[], id: string): PlacedElement[] {
+  return elements.filter((element) => element.id !== id || element.isDefault);
+}
+
+/** The elements with one's heading and settings changed (empty ones are dropped). */
+export function updateElement(
+  elements: readonly PlacedElement[],
+  id: string,
+  { title, props }: { title?: string | null; props?: Record<string, unknown> | null },
+): PlacedElement[] {
+  return elements.map((element) => {
+    if (element.id !== id) return element;
+    const next: PlacedElement = { ...element };
+    if (title !== undefined) {
+      if (title && title.trim()) next.title = title.trim();
+      else delete next.title;
+    }
+    if (props !== undefined) {
+      const kept = props ? Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined && v !== null && v !== "")) : {};
+      if (Object.keys(kept).length) next.props = kept;
+      else delete next.props;
+    }
+    return next;
+  });
+}
+
+/** `items` in the order `layout` gives them, without the hidden ones; items it doesn't name keep their place. */
+export function applyLayoutOrder<T>(items: readonly T[], idOf: (item: T) => string, layout: ViewLayout | null | undefined): T[] {
+  if (!layout) return [...items];
+  const byId = new Map(items.map((item) => [idOf(item), item]));
+  return mergeLayout(items.map(idOf), layout)
+    .filter((element) => element.isDefault && !element.hidden)
+    .flatMap((element) => {
+      const item = byId.get(element.id);
+      return item ? [item] : [];
+    });
+}
+
+/** The page's view id: its first path segment, and `/*` below it (/ideas, /ideas/*). */
+export function pageViewId(pathname: string): string {
+  const segments = pathname.split("/").filter(Boolean);
+  if (!segments.length) return "page:/";
+  return `page:/${segments[0]}${segments.length > 1 ? "/*" : ""}`;
+}

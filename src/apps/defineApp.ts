@@ -1,4 +1,5 @@
 import { createElement, lazy, type ComponentType } from "react";
+import { viewComponentResolutions, type ViewComponentProps } from "../customize/components";
 import { answer, type Resolution } from "./contributions";
 import { parseManifest, type AppManifest, type ManifestAction, type ManifestEntity, type ManifestEntitySource } from "./manifest";
 import {
@@ -77,6 +78,11 @@ export interface AppDefinition {
    * resolvers/types.ts's EntityResolverService, usually extending BaseEntityResolver).
    */
   resolvers?: ResolverFactories;
+  /**
+   * The code of the manifest's `components`, by component id: what draws the component where users
+   * place it in a customizable view (customize/components.ts). lazyWidget keeps it out of the first load.
+   */
+  components?: Record<string, ComponentType<ViewComponentProps>>;
 }
 
 /** `/ideas/{key}/edit` -> key => `/ideas/<key>/edit`. */
@@ -244,6 +250,7 @@ export function defineApp(definition: AppDefinition): InternalAppBundle {
   resolutions.push(...mediaContentTypeResolutions(manifest.id, manifest.mediaTypes, definition.mediaPreviews));
   resolutions.push(...playerResolutions(manifest.id, manifest.players, manifest.playables, definition.players));
   resolutions.push(...resolverResolutions(manifest.id, manifest.resolvers, definition.resolvers));
+  resolutions.push(...viewComponentResolutions(manifest.id, manifest.defaultFeatureId, manifest.components, manifest.views, definition.components));
   if (manifest.staticPaths || manifest.uuidPaths || manifest.menuAspects) {
     resolutions.push(answer(routingHook, { staticPaths: manifest.staticPaths, uuidPaths: manifest.uuidPaths, menuAspects: manifest.menuAspects }));
   }
