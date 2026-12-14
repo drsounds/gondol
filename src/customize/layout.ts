@@ -213,3 +213,22 @@ export function updateElement(
     return next;
   });
 }
+
+/** `items` in the order `layout` gives them, without the hidden ones; items it doesn't name keep their place. */
+export function applyLayoutOrder<T>(items: readonly T[], idOf: (item: T) => string, layout: ViewLayout | null | undefined): T[] {
+  if (!layout) return [...items];
+  const byId = new Map(items.map((item) => [idOf(item), item]));
+  return mergeLayout(items.map(idOf), layout)
+    .filter((element) => element.isDefault && !element.hidden)
+    .flatMap((element) => {
+      const item = byId.get(element.id);
+      return item ? [item] : [];
+    });
+}
+
+/** The page's view id: its first path segment, and `/*` below it (/ideas, /ideas/*). */
+export function pageViewId(pathname: string): string {
+  const segments = pathname.split("/").filter(Boolean);
+  if (!segments.length) return "page:/";
+  return `page:/${segments[0]}${segments.length > 1 ? "/*" : ""}`;
+}

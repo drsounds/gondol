@@ -172,3 +172,177 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
+
+/* Pages customized without <CustomizableView/> (PageCustomizer): frames drawn over the page's own
+   parts from a fixed layer, so the app's DOM is only given an `order`. */
+.customize-part {
+  outline: 1px dashed var(--bungalow-color-border);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+  padding-top: 2.25rem;
+}
+.customize-part--hidden {
+  opacity: 0.45;
+}
+.customize-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.customize-part-frame {
+  position: fixed;
+  pointer-events: none;
+}
+.customize-part-frame.is-dragging {
+  outline: 2px solid var(--bungalow-color-primary);
+  border-radius: 0.5rem;
+}
+.customize-part-frame__bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  background: var(--bungalow-color-surface);
+  border: 1px solid var(--bungalow-color-border);
+  font-size: 0.875rem;
+  max-width: 100%;
+}
+.customize-part-frame__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A row of elements (header buttons, the phone tab bar) while customizing. */
+.customizable-view--x.customizable-view--editing,
+.customizable-view--x.customizable-view--editing .customizable-view__elements {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding-bottom: 0;
+  gap: 0.375rem;
+}
+.customizable-view--x .customize-element__bar {
+  padding: 0.125rem 0.25rem;
+  gap: 0.25rem;
+}
+.customizable-view--x .customize-element__name {
+  display: none;
+}
+.customizable-view--x .customize-element__content {
+  max-height: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+/* The menu while customizing: compact frames. */
+.customizable-menu.customizable-view--editing {
+  padding-bottom: 0;
+  gap: 0.375rem;
+}
+.customizable-menu .customize-element__content {
+  max-height: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+/* Elements users add (customize/components.ts). */
+.view-component__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+.customize-element__missing {
+  padding: 1rem;
+}
+.customize-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+.customize-components {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.customize-components__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.customize-components__item:hover,
+.customize-components__item:focus-visible {
+  background: var(--bungalow-color-surface-strong, var(--bungalow-color-surface));
+}
+.customize-components__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  background: var(--bungalow-color-surface-strong, var(--bungalow-color-surface));
+  flex: none;
+}
+.customize-components__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.customize-textarea {
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
+}
+
+/* Compact frames (menus, header buttons, the tab bar): the handle beside the element, no name. */
+.customizable-view--compact.customizable-view--editing,
+.customizable-view--compact.customizable-view--editing > .customizable-view__elements {
+  gap: 0.25rem;
+  padding-bottom: 0;
+}
+.customizable-view--compact .customize-element {
+  display: flex;
+  align-items: center;
+  border-radius: 0.5rem;
+}
+.customizable-view--compact .customize-element__bar {
+  border-bottom: 0;
+  padding: 0 0.125rem;
+  gap: 0.125rem;
+  flex: none;
+}
+.customizable-view--compact .customize-element__name,
+.customizable-view--compact .customize-element__badge {
+  display: none;
+}
+.customizable-view--compact .customize-element__content {
+  flex: 1;
+  min-width: 0;
+  max-height: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.customizable-view--compact .customize-element__bar {
+  order: 0;
+}
+.customizable-view--compact .customize-element__toggle {
+  order: 2;
+}

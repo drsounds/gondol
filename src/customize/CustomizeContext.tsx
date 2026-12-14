@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { Button, Icon, Select } from "../design-system/bungalow-79d923";
 import { useRegisterActions } from "../apps/actions";
@@ -23,6 +23,8 @@ interface RegisteredView {
   customized: (scope: LayoutScope) => boolean;
   /** Adds a component at the end of the view (customize/components.ts). */
   add?: (component: ViewComponent) => void;
+  /** False for views that aren't the page's own (the menu, the header): no phone entry button. */
+  entry?: boolean;
 }
 
 interface CustomizeValue {
@@ -33,6 +35,8 @@ interface CustomizeValue {
   setScope: (scope: LayoutScope) => void;
   /** The ids of the views on screen, first registered first. */
   views: string[];
+  /** The page's first own view, which draws the phones' "Customize this page" button. */
+  entryView: string | null;
   register: (view: RegisteredView) => () => void;
 }
 
@@ -58,8 +62,50 @@ export function CustomizeProvider({ children }: { children: ReactNode }) {
     if (!registered.length) setEditing(false);
   }, [registered.length]);
 
+  // Desktop: holding AltGr (right Alt) customizes the page for as long as it is held.
+  const available = registered.length > 0;
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  useEffect(() => {
+    if (!available) return;
+    let held = false;
+    const isAltGr = (event: KeyboardEvent) => event.code === "AltRight" || event.key === "AltGraph";
+    const down = (event: KeyboardEvent) => {
+      if (!isAltGr(event) || event.repeat || held || editingRef.current) return;
+      // AltGr types characters in fields (@, {, …): leave it alone there.
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return;
+      held = true;
+      setEditing(true);
+    };
+    const release = () => {
+      if (!held) return;
+      held = false;
+      setEditing(false);
+    };
+    const up = (event: KeyboardEvent) => {
+      if (isAltGr(event)) release();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", release);
+    };
+  }, [available]);
+
   const value = useMemo<CustomizeValue>(
-    () => ({ editing, setEditing, scope, setScope, views: registered.map((v) => v.id), register }),
+    () => ({
+      editing,
+      setEditing,
+      scope,
+      setScope,
+      views: registered.map((v) => v.id),
+      entryView: registered.find((v) => v.entry !== false)?.id ?? null,
+      register,
+    }),
     [editing, scope, registered, register],
   );
   return (
@@ -83,6 +129,9 @@ function CustomizeActions({ available, editing, setEditing }: { available: boole
               category: t("customize.category"),
               iconName: "grid",
               keywords: ["customize", "layout", "reorder", "anpassa"],
+              // Shown in the shortcuts help; held, not pressed, so the provider handles it.
+              shortcut: "AltGr",
+              local: true,
               aspects: ["organize"],
               perform: () => setEditing(!editing),
             },
@@ -140,6 +189,7 @@ function CustomizeBar({
     for (const view of views) view.reset(scope);
   };
   return (
+    <>
     <div className="customize-bar" role="toolbar" aria-label={t("customize.page")}>
       <span className="customize-bar__title">
         <Icon name="grid" /> {t("customize.editing")}
@@ -162,6 +212,7 @@ function CustomizeBar({
       <Button size="sm" tone="primary" onClick={onDone}>
         {t("customize.done")}
       </Button>
+    </div>
       {adding ? (
         <AddElementSheet
           targets={targets.map((view) => ({ id: view.id, title: view.title }))}
@@ -172,6 +223,6 @@ function CustomizeBar({
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

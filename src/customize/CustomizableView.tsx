@@ -57,6 +57,14 @@ export interface CustomizableViewProps {
   store?: ViewLayoutStore;
   /** Shown when the view has no element to show (a new custom view). */
   empty?: ReactNode;
+  /** Offer the phones' "Customize this page" button under it when it's the page's first view (default true). */
+  entry?: boolean;
+  /** Whether "Add element" can add components here (default: when it offers the entry button). */
+  addable?: boolean;
+  /** Small frames with the handle beside each element and no name (menus, buttons). */
+  compact?: boolean;
+  /** `x` for a row of elements (header buttons, a tab bar): dragged sideways, moved with ←/→. */
+  axis?: "x" | "y";
 }
 
 /** How long a finger rests on an element before it can be dragged (the row menus' hold is the same idea). */
@@ -72,7 +80,8 @@ const HOLD_SLOP = 8;
  * handle, on touch screens by holding it for half a second, and ↑/↓ on the handle move it too.
  * Every change is saved at once.
  */
-export function CustomizableView({ view, title, elements, className, store, empty }: CustomizableViewProps) {
+export function CustomizableView({ view, title, elements, className, store, empty, axis = "y", entry = true, addable = entry, compact = false }: CustomizableViewProps) {
+  const along = (event: { clientX: number; clientY: number }) => (axis === "x" ? event.clientX : event.clientY);
   const { t, locale } = useI18n();
   const customize = useCustomize();
   const canEdit = !store || store.editable !== false;
@@ -84,6 +93,10 @@ export function CustomizableView({ view, title, elements, className, store, empt
   const components = useViewComponents();
   const componentById = useMemo(() => new Map(components.map((component) => [component.id, component])), [components]);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  // Leaving customize mode closes an element's settings.
+  useEffect(() => {
+    if (!editing) setSettingsFor(null);
+  }, [editing]);
   const save = useSaveViewLayout(view);
   const defaults = useMemo(() => elements.map((element) => element.id), [elements]);
   const defaultsKey = defaults.join("\n");
@@ -141,20 +154,21 @@ export function CustomizableView({ view, title, elements, className, store, empt
     return register({
       id: view,
       title,
+      entry,
       customized: (s) => !store && !!parseLayout(stateRef.current.stored[s]),
       reset: (s) => {
         if (store) return;
         const scopeId = stateRef.current.scopeIds[s];
         if (scopeId) saveRef.current.mutate({ scope: s, scopeId, layout: null });
       },
-      add: (component: ViewComponent) => {
+      add: addable ? (component: ViewComponent) => {
         const next = addElement(orderRef.current, component.id);
         persistLatest.current(next);
         // A component with settings opens them at once.
         if (component.props.length) setSettingsFor(next[next.length - 1].id);
-      },
+      } : undefined,
     });
-  }, [register, view, title, storedKey, canEdit, !!store]);
+  }, [register, view, title, storedKey, canEdit, !!store, entry, addable]);
 
   // Dragging: the dragged element's id and the pointer; the order follows the pointer live.
   const listRef = useRef<HTMLDivElement>(null);
@@ -163,13 +177,13 @@ export function CustomizableView({ view, title, elements, className, store, empt
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const lastY = useRef(0);
 
-  const targetIndex = (clientY: number, id: string, list: PlacedElement[]) => {
+  const targetIndex = (position: number, id: string, list: PlacedElement[]) => {
     const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>(":scope > [data-customize-id]") ?? []);
     let index = 0;
     for (const node of nodes) {
       if (node.dataset.customizeId === id) continue;
       const rect = node.getBoundingClientRect();
-      if (clientY > rect.top + rect.height / 2) index++;
+      if (axis === "x" ? position > rect.left + rect.width / 2 : position > rect.top + rect.height / 2) index++;
     }
     return Math.min(index, list.length - 1);
   };
@@ -192,13 +206,15 @@ export function CustomizableView({ view, title, elements, className, store, empt
     if (fromHandle) {
       event.preventDefault();
       event.stopPropagation();
-      startDrag(id, event.pointerId, event.clientY);
+      startDrag(id, event.pointerId, along(event));
       return;
     }
     if (event.pointerType === "mouse") return;
+    // A view inside another view's element (a menu section's pages) picks up its own elements.
+    event.stopPropagation();
     // Touch and pen: hold still to pick the element up, so a swipe still scrolls the page.
     const pointerId = event.pointerId;
-    const startY = event.clientY;
+    const startY = along(event);
     cancelHold();
     hold.current = {
       pointerId,
@@ -262,8 +278,8 @@ export function CustomizableView({ view, title, elements, className, store, empt
     const move = (event: PointerEvent) => {
       if (drag.current?.pointerId !== event.pointerId) return;
       event.preventDefault();
-      lastY.current = event.clientY;
-      followRef.current(event.clientY);
+      lastY.current = axis === "x" ? event.clientX : event.clientY;
+      followRef.current(lastY.current);
     };
     const up = (event: PointerEvent) => endDragRef.current(event.pointerId, true);
     const cancel = (event: PointerEvent) => endDragRef.current(event.pointerId, false);
@@ -273,6 +289,7 @@ export function CustomizableView({ view, title, elements, className, store, empt
     const scroller = scrollParent(listRef.current);
     let frame = 0;
     const tick = () => {
+      if (axis === "x") return;
       const bounds = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
       const y = lastY.current;
       const edge = 64;
@@ -297,11 +314,13 @@ export function CustomizableView({ view, title, elements, className, store, empt
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
     };
-  }, [draggingId]);
+  }, [draggingId, axis]);
   useEffect(() => () => cancelHold(), []);
 
   const onHandleKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    const back = axis === "x" ? "ArrowLeft" : "ArrowUp";
+    const forward = axis === "x" ? "ArrowRight" : "ArrowDown";
+    const delta = event.key === back ? -1 : event.key === forward ? 1 : 0;
     if (!delta) return;
     event.preventDefault();
     const to = index + delta;
@@ -316,8 +335,9 @@ export function CustomizableView({ view, title, elements, className, store, empt
   const settingsElement = settingsFor ? order.find((element) => element.id === settingsFor) : undefined;
   const settingsComponentId = settingsElement ? (byId.get(settingsElement.id)?.component ?? settingsElement.component) : undefined;
   const settingsComponent = settingsComponentId ? componentById.get(settingsComponentId) : undefined;
-  const classes = ["customizable-view", editing ? "customizable-view--editing" : "", className ?? ""].filter(Boolean).join(" ");
-  const first = customize?.views[0] === view;
+  const classes = ["customizable-view", editing ? "customizable-view--editing" : "", axis === "x" ? "customizable-view--x" : "", compact ? "customizable-view--compact" : "", className ?? ""].filter(Boolean).join(" ");
+  // The first view that offers the entry button (the menu and header don't) gets it.
+  const first = entry && customize?.entryView === view;
 
   return (
     <div className={classes} data-customize-view={view}>

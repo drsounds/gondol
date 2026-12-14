@@ -13,7 +13,10 @@ import { ChromeSearchForm, type ChromeSearchState } from "./ChromeSearch";
 import { ChevronIcon, HamburgerIcon } from "./icons";
 import { FeatureDotContext, type FeatureDot } from "./NavItem";
 import { MobileNavDrawer } from "./MobileNavDrawer";
-import { AppInset, AppPages, AppRows, useOpenApp } from "./AppMenu";
+import { AppInset, AppPages, useOpenApp } from "./AppMenu";
+import { MenuSections, useCustomizedMenu } from "./CustomizableMenu";
+import { CustomizableChildren, useNarrowScreen } from "../customize/CustomizableChildren";
+import { PageCustomizer } from "../customize/PageCustomizer";
 import { useSiteOffers } from "../sites/capabilities";
 import { useOptionalUserTheme } from "../theme/userTheme";
 import { ConceptsHost } from "../services/ConceptsHost";
@@ -158,7 +161,10 @@ export function AppShell({
   navigateRef.current = onNavigate;
   useEffect(() => installHermes({ navigate: (path) => navigateRef.current(path) }), []);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const navSections = useAppNavigation(intlLocale);
+  const phone = useNarrowScreen();
+  const allSections = useAppNavigation(intlLocale);
+  // In the order the user (or the site) customized: hidden apps and pages left out.
+  const navSections = useCustomizedMenu(allSections);
   const canCreate = useSiteOffers()({ aspects: ["create"] });
 
   const { sidebarNavWidgets, sidebarPanelWidgets, sidebarBottomWidgets, bottomWidgets, overlayWidgets } = useActiveAppWidgets();
@@ -330,7 +336,11 @@ export function AppShell({
           <CustomizeButton />
           {topBarActions}
         </div>
-        <div className="chrome-bar__actions">{chromeActions}</div>
+        <div className="chrome-bar__actions">
+          <CustomizableChildren view="header" title={t("customize.header")} axis="x">
+            {chromeActions}
+          </CustomizableChildren>
+        </div>
         {!isMac() && isDesktopApp() && <div style={{ width: "100pt"}}></div>}
       </header>
 
@@ -362,6 +372,7 @@ export function AppShell({
       <div id="app-content" data-region="content" tabIndex={-1} aria-label={t("shell.content")} className={contentFlush ? "app-content app-content--flush" : "app-content"}>
         {children}
       </div>
+      <PageCustomizer />
       </div>
 
       {/* The open app's pages in a second menu right of the first (desktop, MenuStyle "appsBeside"). */}
@@ -412,7 +423,9 @@ export function AppShell({
         {/* The app's own items (also the phone tab bar, so they stay put there: the desktop
             hides this while an app's pages have slid in). */}
         <div className="bottom-nav__main">
-        {navItems}
+        <CustomizableChildren view="nav" title={t("nav.label")} axis={phone ? "x" : "y"}>
+          {navItems}
+        </CustomizableChildren>
 
         {/* Dynamic sidebar navigation widgets (e.g. ChatSidebar) */}
         <Widgets widgets={sidebarNavWidgets} props={{ className: "bottom-nav__chat", onOpenUri, collapsed: navCollapsed }} />
@@ -420,14 +433,16 @@ export function AppShell({
         {navExtra}
 
         {/* Dynamic App Menu Sections: every app's pages, or a row per app (MenuStyle). */}
-        {menuStyle === "features"
-          ? navSections.map((section) => (
-              <div key={section.id} className="nav-group bottom-nav__group">
-                <div className="nav-group__label">{section.title}</div>
-                <AppPages section={section} pathname={pathname} onNavigate={onNavigate} extra collapsed={navCollapsed} />
-              </div>
-            ))
-          : <AppRows sections={appSections} pathname={pathname} openId={openApp?.id ?? null} onOpen={setOpenApp} onNavigate={onNavigate} extra />}
+        <MenuSections
+          sections={navSections}
+          allSections={allSections}
+          menuStyle={menuStyle}
+          pathname={pathname}
+          onNavigate={onNavigate}
+          collapsed={navCollapsed}
+          openId={openApp?.id ?? null}
+          onOpen={setOpenApp}
+        />
         </div>
         {insetApp ? (
           <AppInset key={insetApp.id} section={insetApp} pathname={pathname} onBack={() => setOpenApp(null)} onNavigate={onNavigate} />

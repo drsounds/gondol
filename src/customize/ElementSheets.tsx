@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Button, Checkbox, Icon, Input, Select } from "../design-system/bungalow-79d923";
+import { Checkbox, Icon, Input, Select } from "../design-system/bungalow-79d923";
 import { EntitySheet } from "../entities/EntitySheet";
 import { EntityPicker } from "../entities/EntityPicker";
 import { FormActions } from "../entities/FormActions";
@@ -211,8 +211,8 @@ function PropField({ prop, value, onChange, locale }: { prop: ViewComponentProp;
 export function ElementSettingsButton({ name, onClick }: { name: string; onClick: () => void }) {
   const { t } = useI18n();
   return (
-    <Button size="sm" variant="ghost" className="customize-element__settings" aria-label={t("customize.settingsOf", { name })} title={t("customize.settingsOf", { name })} onClick={onClick}>
+    <button type="button" className="customize-element__toggle" aria-label={t("customize.settingsOf", { name })} title={t("customize.settingsOf", { name })} onClick={onClick}>
       <Icon name="settings" />
-    </Button>
+    </button>
   );
 }
