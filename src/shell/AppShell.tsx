@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { CustomizeButton, CustomizeProvider } from "../customize/CustomizeContext";
 import { CommunicationDebugger } from "./CommunicationDebugger";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
@@ -287,6 +288,7 @@ export function AppShell({
 
   return (
     <FeatureDotContext.Provider value={featureDot}>
+    <CustomizeProvider>
     <main ref={frameRef} className="bungalow-root app-frame">
       {/* The apps that are on, as concepts: their services registered and started (services/). */}
       <ConceptsHost />
@@ -324,7 +326,10 @@ export function AppShell({
         {searchForm}
         {rightSearchActions}
         <div style={{ flex: 1 }} />
-        <div className="top-bar__actions">{topBarActions}</div>
+        <div className="top-bar__actions">
+          <CustomizeButton />
+          {topBarActions}
+        </div>
         <div className="chrome-bar__actions">{chromeActions}</div>
         {!isMac() && isDesktopApp() && <div style={{ width: "100pt"}}></div>}
       </header>
@@ -524,6 +529,7 @@ export function AppShell({
       <KeyboardShortcutsDialog />
       <CommunicationDebugger />
     </main>
+    </CustomizeProvider>
     </FeatureDotContext.Provider>
   );
 }
