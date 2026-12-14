@@ -1,11 +1,11 @@
-import { Suspense, useEffect, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ActionMenu } from "../../../../../../entities/ActionMenu";
 import { EntityArt } from "../../../../../../entities/EntityArt";
-import { Spinner } from "../../../../../../shell/Spinner";
+import { SkeletonRows } from "../../../../../../shell/Skeleton";
 import { Alert, Icon } from "../../../../../../design-system/bungalow-79d923";
-import { supabase } from "../../../../../../supabase/client";
+import { searchQueryOptions, type SearchResult } from "../../../../../../search/searchQuery";
 import type { SearchRouteSearch } from "../../../../../../navigation/dateRangeSearch";
 import { useI18n, type MessageKey } from "../../../../../../i18n/i18n";
 import { featureForPath, useSiteEntityFilter, useSiteShows } from "../../../../../../sites/sites";
@@ -24,16 +24,7 @@ interface Props {
   browse?: SearchBrowseTile[];
 }
 
-export interface SearchResult {
-  entity_type: EntityType;
-  entity_id: string;
-  title: string | null;
-  subtitle: string | null;
-  is_own: boolean;
-  is_public: boolean;
-  rank: number;
-  updated_at?: string | null;
-}
+export type { SearchResult };
 
 /** A "Browse all" tile shown before anything is typed, like Spotify's genre grid. */
 export type { SearchBrowseTile };
@@ -59,15 +50,8 @@ function writeRecent(items: RecentItem[]) {
   }
 }
 
-/** Waits for typing to pause before `value` propagates, so each keystroke isn't a query. */
-function useDebounced<T>(value: T, ms: number) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), ms);
-    return () => window.clearTimeout(id);
-  }, [value, ms]);
-  return debounced;
-}
+/** How long typing in the page's own field must pause before the URL (and the results) follow. */
+const TYPING_PAUSE_MS = 200;
 
 /**
  * Spotify-style search over every entity the user can see (their own, plus other users' public
@@ -82,7 +66,8 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
   const search = useSearch({ strict: false }) as SearchRouteSearch;
   const q = search.q ?? "";
   const typeFilter = (search.type ?? null) as EntityType | null;
-  const debouncedQ = useDebounced(q.trim(), 200);
+  // The URL's query is already debounced by whichever field wrote it (here or the chrome bar's).
+  const debouncedQ = q.trim();
   const [recent, setRecent] = useState<RecentItem[]>([]);
   const siteFilter = useSiteEntityFilter();
   // What apps add under the results (e.g. the resolvers app's external sources).
@@ -109,16 +94,28 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
     >[0]);
   }
 
+  // The page's own field (phones) keeps what's typed locally and writes the URL once typing pauses,
+  // so a keystroke doesn't re-render the whole view; it follows the URL when that changes otherwise.
+  const [fieldValue, setFieldValue] = useState(q);
+  const pending = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(pending.current), []);
+  useEffect(() => {
+    if (pending.current === undefined) setFieldValue(q);
+  }, [q]);
+  function type(next: string) {
+    setFieldValue(next);
+    window.clearTimeout(pending.current);
+    pending.current = window.setTimeout(() => {
+      pending.current = undefined;
+      setSearch({ q: next || undefined, type: undefined });
+    }, TYPING_PAUSE_MS);
+  }
+
+  // Earlier results stay on screen while the next ones load.
   const results = useQuery({
-    queryKey: ["search", debouncedQ],
+    ...searchQueryOptions(debouncedQ),
     enabled: debouncedQ.length > 0,
     placeholderData: keepPreviousData,
-    staleTime: 10_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("search_entities", { p_query: debouncedQ, p_limit: 100 });
-      if (error) throw error;
-      return (data ?? []) as SearchResult[];
-    },
   });
   // Only what the site served on this domain shows (src/lib/sites.tsx).
   const all = debouncedQ ? siteFilter(results.data ?? []) : [];
@@ -150,8 +147,8 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
             placeholder={t("search.placeholder")}
             aria-label={t("search.placeholder")}
             {...searchFieldProps}
-            value={q}
-            onChange={(e) => setSearch({ q: e.target.value || undefined, type: undefined })}
+            value={fieldValue}
+            onChange={(e) => type(e.target.value)}
           />
         </label>
       </form>
@@ -226,7 +223,7 @@ export function SearchPanel({ onOpenUri, browse = [] }: Props) {
 
           {results.error ? <Alert tone="danger">{t("search.error")}</Alert> : null}
           {results.isPending && debouncedQ ? (
-            <Spinner label={t("search.searching")} />
+            <SkeletonRows label={t("search.searching")} />
           ) : filtered.length === 0 && debouncedQ ? (
             <div className="search-empty">
               <h2 className="search-empty__title">{t("search.noResults", { query: debouncedQ })}</h2>

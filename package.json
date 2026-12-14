@@ -401,6 +401,7 @@
     "./search/entitySearch": "./src/search/entitySearch.ts",
     "./search/globalFilterState": "./src/search/globalFilterState.tsx",
     "./search/searchFieldActive": "./src/search/searchFieldActive.ts",
+    "./search/searchQuery": "./src/search/searchQuery.ts",
     "./services/ConceptsHost": "./src/services/ConceptsHost.tsx",
     "./services/aspect": "./src/services/aspect.ts",
     "./services/concept": "./src/services/concept.ts",
