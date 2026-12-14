@@ -25,7 +25,16 @@ export function useMenuSearch(query: string) {
     for (const section of sections) {
       if (defaultPaths[section.appId] && !section.items.some((i) => i.path === defaultPaths[section.appId])) delete defaultPaths[section.appId];
     }
-    return searchMenu(sections, query, defaultPaths);
+    // The menu shows the apps' English names; their manifests' other locales ("Kalender") match too.
+    const otherNames: Record<string, string[]> = {};
+    const localeNames = (value: unknown) =>
+      value && typeof value === "object" ? Object.values(value as Record<string, string | undefined>).filter((v): v is string => !!v) : [];
+    for (const bundle of bundles) {
+      if (!bundle.manifest) continue;
+      otherNames[bundle.id] = localeNames(bundle.manifest.name);
+      for (const feature of bundle.manifest.features ?? []) otherNames[`${bundle.id}-${feature.id}`] = localeNames(feature.name);
+    }
+    return searchMenu(sections, query, defaultPaths, otherNames);
   }, [sections, bundles, query]);
 }
 

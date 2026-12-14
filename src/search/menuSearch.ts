@@ -46,10 +46,16 @@ function score(text: string, words: string[]) {
 
 /**
  * The apps and pages in `sections` whose name (or, weaker, path and description) matches `query`,
- * best first: apps before their own pages at the same score. A page that is just its app (same
+ * best first: apps before their own pages at the same score. `otherNames` match like the names. A page that is just its app (same
  * name and path as the app's row) isn't listed twice.
  */
-export function searchMenu(sections: DynamicMenuSection[], query: string, defaultPaths: Record<string, string> = {}): MenuMatch[] {
+export function searchMenu(
+  sections: DynamicMenuSection[],
+  query: string,
+  defaultPaths: Record<string, string> = {},
+  /** Other names of an app (by app id) or page (by menu item id), e.g. the manifest's other locales. */
+  otherNames: Record<string, string[]> = {},
+): MenuMatch[] {
   const words = foldText(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const scored: { match: MenuMatch; score: number; order: number }[] = [];
@@ -57,7 +63,8 @@ export function searchMenu(sections: DynamicMenuSection[], query: string, defaul
   for (const section of sections) {
     if (!section.items.length) continue;
     const appPath = defaultPaths[section.appId] ?? section.items[0].path;
-    const appScore = score(section.title, words) * 10;
+    const appNames = [section.title, ...(otherNames[section.appId] ?? [])];
+    const appScore = Math.max(...appNames.map((name) => score(name, words))) * 10;
     if (appScore > 0) {
       scored.push({
         score: appScore + 1,
@@ -75,10 +82,11 @@ export function searchMenu(sections: DynamicMenuSection[], query: string, defaul
     for (const item of section.items) {
       const sameAsApp = item.path === appPath && foldText(item.name) === foldText(section.title);
       if (sameAsApp && appScore > 0) continue;
+      const itemNames = [item.name, ...(otherNames[item.id] ?? [])];
       const itemScore = Math.max(
-        score(item.name, words) * 10,
+        ...itemNames.map((name) => score(name, words) * 10),
         // The app's name with the page's ("Planning tasks"), the path ("/tasks") and the description count for less.
-        score(`${section.title} ${item.name}`, words) * 5,
+        ...itemNames.flatMap((name) => appNames.map((appName) => score(`${appName} ${name}`, words) * 5)),
         score(item.path.replace(/[/-]+/g, " "), words) * 3,
         item.description ? score(item.description, words) : 0,
       );

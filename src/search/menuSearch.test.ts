@@ -54,6 +54,13 @@ describe("searchMenu", () => {
     expect(searchMenu(sections, "  ")).toEqual([]);
   });
 
+  test("other names (the manifest's other locales) match too", () => {
+    const found = searchMenu(sections, "kalender", {}, { "planning-calendar": ["Kalender"], planning: ["Planering"] });
+    expect(found.map((m) => m.key)).toEqual(["feature:planning-calendar"]);
+    expect(found[0].name).toBe("Calendar");
+    expect(searchMenu(sections, "planering uppgifter", {}, { planning: ["Planering"], "planning-tasks": ["Uppgifter"] })[0].key).toBe("feature:planning-tasks");
+  });
+
   test("an app opens its default page", () => {
     expect(searchMenu(sections, "planning", { planning: "/tasks" })[0]).toMatchObject({ kind: "app", path: "/tasks" });
   });

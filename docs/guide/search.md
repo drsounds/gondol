@@ -31,7 +31,7 @@ area.
 
 Above the entity results, **Apps and features** lists the menu's apps and pages whose name matches
 (then, weaker, the app and page name together, the path and the description; case and diacritics
-ignored, every word must match). It reads the menu's own entries, `useAppNavigation()`, through
+ignored, every word must match; the manifest's names in every locale match too, so "kalender" finds Calendar). It reads the menu's own entries, `useAppNavigation()`, through
 `useMenuSearch(query)` (`gondol/search/useMenuSearch`; the pure matcher is `searchMenu()` in
 `gondol/search/menuSearch`), so an app that is off or that the site leaves out, a feature the site
 doesn't offer (roles and aspects), a developer-only page outside developer mode and a
