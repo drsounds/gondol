@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, Input, Select } from "../design-system/bungalow-79d923";
 import { useI18n, type MessageKey } from "../i18n/i18n";
 import { useSiteThemeLock } from "../sites/preferences";
+import { SimpleThemeSettings } from "./SimpleThemeSettings";
 import { AccentHistory, useAccentHistory } from "./AccentColorField";
 import { useAccentColor } from "./accentColor";
 import {
@@ -322,6 +323,12 @@ export function AppearanceSettings() {
         value={userTheme.bgLightnessDark ?? 7}
         onChange={(bgLightnessDark) => updateUserTheme({ bgLightnessDark })}
       />
+
+      <div className="bungalow-field">
+        <span className="bungalow-label">{t("appearance.customColors")}</span>
+        <span className="bungalow-help">{t("appearance.customColors.hint")}</span>
+        <SimpleThemeSettings field="colors" />
+      </div>
 
       <Select
         label={t("appearance.font")}

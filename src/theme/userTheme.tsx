@@ -115,6 +115,9 @@ export interface UserTheme {
   liquid?: LiquidSettings | null;
   /** Settings of the simple engine (its own text and background colours); ignored by the other engines. */
   simple?: SimpleSettings | null;
+  /** The advanced engine's own custom text and background colours per colour scheme, on top of the
+   * palette. Unset keeps the palette's / design system's. */
+  colors?: SimpleSettings | null;
   /** Only set on the theme an engine other than the advanced one derives (simpleUserTheme,
    * aeroUserTheme, tuiUserTheme, liquidUserTheme), never stored. */
   engine?: "simple" | "aero" | "tui" | "liquid";
@@ -586,6 +589,24 @@ export function computeThemeVars(theme: UserTheme, isDark: boolean, accentOverri
       vars["--bungalow-color-ink"] = colors.foreground;
       vars["--chrome-fg"] = "var(--bungalow-color-ink)";
     }
+  }
+
+  // The advanced engine's custom colours win over the palette and tint. A background alone gets a
+  // readable text colour (black or white by WCAG contrast); a text colour alone is kept as picked.
+  if (!theme.engine) {
+    const colors = isDark ? theme.colors?.dark : theme.colors?.light;
+    const bg = colors?.background && HEX_COLOR.test(colors.background) ? colors.background : null;
+    const fg = colors?.foreground && HEX_COLOR.test(colors.foreground) ? colors.foreground : null;
+    if (bg) {
+      vars["--bungalow-color-canvas"] = bg;
+      if (!fg && !p?.fg && !p?.darkFg) vars["--bungalow-color-ink"] = pickContrastColor(bg);
+      if (!theme.shellStyle || theme.shellStyle === "auto") {
+        vars["--chrome-bg"] = "color-mix(in srgb, var(--bungalow-color-ink) 4%, var(--bungalow-color-canvas))";
+        vars["--chrome-fg"] = "var(--bungalow-color-muted)";
+        vars["--chrome-fg-active"] = "var(--bungalow-color-ink)";
+      }
+    }
+    if (fg) vars["--bungalow-color-ink"] = fg;
   }
 
   // Derive muted/surface tones from the (possibly new) canvas + ink so custom
