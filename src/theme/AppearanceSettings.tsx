@@ -292,6 +292,12 @@ export function AppearanceSettings() {
         ))}
       </Select>
 
+      <div className="bungalow-field">
+        <span className="bungalow-label">{t("appearance.customColors")}</span>
+        <span className="bungalow-help">{t("appearance.customColors.hint")}</span>
+        <SimpleThemeSettings field="colors" />
+      </div>
+
       <Select
         label={t("appearance.tint")}
         value={userTheme.backgroundTint ?? "none"}
@@ -323,12 +329,6 @@ export function AppearanceSettings() {
         value={userTheme.bgLightnessDark ?? 7}
         onChange={(bgLightnessDark) => updateUserTheme({ bgLightnessDark })}
       />
-
-      <div className="bungalow-field">
-        <span className="bungalow-label">{t("appearance.customColors")}</span>
-        <span className="bungalow-help">{t("appearance.customColors.hint")}</span>
-        <SimpleThemeSettings field="colors" />
-      </div>
 
       <Select
         label={t("appearance.font")}

@@ -1,6 +1,6 @@
 import { Button } from "../design-system/bungalow-79d923";
 import { useI18n } from "../i18n/i18n";
-import { contrastRatio } from "./accentColor";
+import { contrastRatio, pickContrastColor } from "./accentColor";
 import { SIMPLE_DEFAULT_COLORS, useThemeEditor, type SimpleColors } from "./userTheme";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -23,7 +23,10 @@ export function SimpleThemeSettings({ field = "simple" }: { field?: "simple" | "
         const own = simple[scheme] ?? {};
         const changed = !!(own.foreground || own.background);
         const defaults = SIMPLE_DEFAULT_COLORS[scheme];
-        const ratio = contrastRatio(own.foreground ?? defaults.foreground, own.background ?? defaults.background);
+        // Without a text colour of its own, a custom background in the advanced engine gets black or white.
+        const autoText = field === "colors" && own.background && !own.foreground ? pickContrastColor(own.background) : null;
+        const shownForeground = own.foreground ?? autoText ?? defaults.foreground;
+        const ratio = contrastRatio(shownForeground, own.background ?? defaults.background);
         return (
           <div key={scheme} className="bungalow-field">
             <span className="bungalow-label">{t(scheme === "light" ? "appearance.simple.light" : "appearance.simple.dark")}</span>
@@ -33,7 +36,7 @@ export function SimpleThemeSettings({ field = "simple" }: { field?: "simple" | "
                   <input
                     type="color"
                     className="accent-color-picker__swatch"
-                    value={own[part] ?? SIMPLE_DEFAULT_COLORS[scheme][part]}
+                    value={part === "foreground" ? shownForeground : (own[part] ?? defaults[part])}
                     onChange={(event) => setColors(scheme, { ...own, [part]: event.target.value })}
                   />
                   <span>{t(part === "foreground" ? "appearance.simple.foreground" : "appearance.simple.background")}</span>

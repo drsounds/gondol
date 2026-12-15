@@ -7,7 +7,7 @@ import { installStaggeredTransitions } from "../shell/staggeredTransitions";
 import { useUserThemeSync } from "./useUserThemeSync";
 import { useDeviceRegistration } from "../devices/device";
 import { setForcedTheme, useTheme, type Theme } from "./theme";
-import { accentColorVars, pickContrastColor, useAccentColor } from "./accentColor";
+import { accentColorVars, contrastRatio, pickContrastColor, useAccentColor } from "./accentColor";
 import { setNavigationViewTransitions } from "../navigation/navigationProgress";
 import { aeroUserTheme, resolveAeroColors, type AeroSettings } from "./aeroTheme";
 import { tuiStyleOf, tuiUserTheme, tuiVars, type TuiSettings } from "./tuiTheme";
@@ -511,6 +511,12 @@ const MANAGED_VARS = [
 
 export type ComputedVars = Record<string, string>;
 
+/** A palette's text colour for the colour scheme as "#rrggbb", or null when it sets none. */
+function pick0(light: string | undefined, dark: string | undefined, isDark: boolean, adjust: PaletteAdjust | null | undefined): string | null {
+  const triplet = isDark ? dark || light : light;
+  return triplet ? hslTripletToHex(adjustTriplet(triplet, adjust)) : null;
+}
+
 /** Pure: which CSS custom properties a theme produces for light or dark. */
 export function computeThemeVars(theme: UserTheme, isDark: boolean, accentOverridden: boolean): ComputedVars {
   const vars: ComputedVars = {};
@@ -599,7 +605,9 @@ export function computeThemeVars(theme: UserTheme, isDark: boolean, accentOverri
     const fg = colors?.foreground && HEX_COLOR.test(colors.foreground) ? colors.foreground : null;
     if (bg) {
       vars["--bungalow-color-canvas"] = bg;
-      if (!fg && !p?.fg && !p?.darkFg) vars["--bungalow-color-ink"] = pickContrastColor(bg);
+      // Keep the palette's text colour only while it is readable (WCAG AA) on the new background.
+      const paletteInk = pick0(p?.fg, p?.darkFg, isDark, theme.paletteAdjust);
+      if (!fg && !(paletteInk && contrastRatio(paletteInk, bg) >= 4.5)) vars["--bungalow-color-ink"] = pickContrastColor(bg);
       if (!theme.shellStyle || theme.shellStyle === "auto") {
         vars["--chrome-bg"] = "color-mix(in srgb, var(--bungalow-color-ink) 4%, var(--bungalow-color-canvas))";
         vars["--chrome-fg"] = "var(--bungalow-color-muted)";
