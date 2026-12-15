@@ -16,12 +16,6 @@ function detectAccentColor(): string | null {
   return stored && HEX_COLOR_RE.test(stored) ? stored : null;
 }
 
-/** True once browsers ship the CSS contrast-color() function (see theme.css),
- * which then picks black/white text for the accent on its own. Until then we
- * compute the same WCAG-style pick in JS so custom accents stay readable. */
-const supportsCssContrastColor =
-  typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("color", "contrast-color(#fff)");
-
 function relativeLuminance(hex: string): number {
   const toLinear = (channel8bit: number) => {
     const c = channel8bit / 255;
@@ -35,19 +29,24 @@ function relativeLuminance(hex: string): number {
 
 /** Same black-vs-white pick that CSS contrast-color() makes: whichever gives
  * the higher WCAG contrast ratio against the given color. */
-function pickContrastColor(hex: string): "#111111" | "#ffffff" {
+export function pickContrastColor(hex: string): "#111111" | "#ffffff" {
   const luminance = relativeLuminance(hex);
   const contrastWithWhite = 1.05 / (luminance + 0.05);
   const contrastWithBlack = (luminance + 0.05) / 0.05;
   return contrastWithWhite >= contrastWithBlack ? "#ffffff" : "#111111";
 }
 
+/** The accent colours the user has picked, newest first (UserTheme.shell.accentHistory). */
+export const ACCENT_HISTORY_LIMIT = 12;
+
 /** The inline properties an accent color sets on <html>. The user theme engine
  * (src/lib/userTheme.tsx) manages the same properties, so it includes these when
  * an accent is chosen instead of clearing them on every settings change. */
 export function accentColorVars(color: string): Record<string, string> {
   const vars: Record<string, string> = { "--bungalow-color-primary": color };
-  if (!supportsCssContrastColor) vars["--bungalow-color-primary-contrast"] = pickContrastColor(color);
+  // Always computed here (never left to CSS contrast-color(), which browsers implement with other
+  // thresholds): text and symbols on buttons, tabs and badges read well on any accent, in every engine.
+  vars["--bungalow-color-primary-contrast"] = pickContrastColor(color);
   return vars;
 }
 

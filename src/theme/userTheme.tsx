@@ -7,7 +7,7 @@ import { installStaggeredTransitions } from "../shell/staggeredTransitions";
 import { useUserThemeSync } from "./useUserThemeSync";
 import { useDeviceRegistration } from "../devices/device";
 import { setForcedTheme, useTheme, type Theme } from "./theme";
-import { accentColorVars, useAccentColor } from "./accentColor";
+import { accentColorVars, pickContrastColor, useAccentColor } from "./accentColor";
 import { setNavigationViewTransitions } from "../navigation/navigationProgress";
 import { aeroUserTheme, resolveAeroColors, type AeroSettings } from "./aeroTheme";
 import { tuiStyleOf, tuiUserTheme, tuiVars, type TuiSettings } from "./tuiTheme";
@@ -219,6 +219,8 @@ export interface ShellSettings {
   menuStyle?: MenuStyle;
   /** The foreground (text) colour as the accent instead of the accent colour (data-accent). */
   accentForeground?: boolean;
+  /** The accent colours (#rrggbb) the user has picked, newest first, to go back to (Account › Appearance). */
+  accentHistory?: string[];
   /** Every shade is the foreground or the background colour (data-high-contrast). */
   highContrast?: boolean;
   /** Unset follows the site's default, else "modal". */
@@ -386,14 +388,10 @@ const SAVED_THEMES_STORAGE_KEY = "cashflow-saved-themes";
 
 const hsl = (triplet: string) => `hsl(${triplet})`;
 
-function lightnessOf(triplet: string): number {
-  const parts = triplet.match(/[\d.]+/g);
-  return parts && parts.length >= 3 ? parseFloat(parts[2]) / 100 : 0.5;
-}
-
-/** Black on light colors, white on dark ones (same threshold as the source). */
+/** Black or white, whichever has the higher WCAG contrast against the colour (HSL lightness alone
+ * misjudges saturated blues, reds and greens). */
 function contrastFor(triplet: string): string {
-  return lightnessOf(triplet) > 0.35 ? "#111111" : "#ffffff";
+  return pickContrastColor(hslTripletToHex(triplet));
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));

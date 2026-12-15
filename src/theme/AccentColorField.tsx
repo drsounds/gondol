@@ -1,14 +1,74 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useI18n } from "../i18n/i18n";
 import { SiteLockHint } from "../sites/SiteLockHint";
 import { useSitePreferenceLock, useSiteThemeLock } from "../sites/preferences";
-import { DEFAULT_ACCENT_COLOR, useAccentColor } from "./accentColor";
+import { ACCENT_HISTORY_LIMIT, DEFAULT_ACCENT_COLOR, useAccentColor } from "./accentColor";
 import { useUserTheme } from "./userTheme";
 
 /** An accent choice: the theme's own accent, the foreground (text) colour, or a colour (#rrggbb). */
 export type AccentChoice = "theme" | "foreground" | string;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/**
+ * The user's accent colours, newest first, kept on the account's theme (UserTheme.shell.accentHistory,
+ * so it follows them across devices and every theme engine). `remember()` waits until the picker
+ * rests, so dragging through the colour wheel doesn't fill it.
+ */
+export function useAccentHistory() {
+  const { userTheme, updateUserTheme } = useUserTheme();
+  const shellRef = useRef(userTheme.shell);
+  shellRef.current = userTheme.shell;
+  const timer = useRef<number | undefined>(undefined);
+  const updateRef = useRef(updateUserTheme);
+  updateRef.current = updateUserTheme;
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const history = (userTheme.shell?.accentHistory ?? []).filter((c) => HEX_COLOR.test(c));
+  const remember = (color: string) => {
+    if (!HEX_COLOR.test(color)) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const shell = shellRef.current ?? {};
+      const key = color.toLowerCase();
+      const next = [key, ...(shell.accentHistory ?? []).filter((c) => c.toLowerCase() !== key)].slice(0, ACCENT_HISTORY_LIMIT);
+      updateRef.current({ shell: { ...shell, accentHistory: next } });
+    }, 600);
+  };
+  return { history, remember };
+}
+
+/** Round swatches of earlier accent colours; pressing one goes back to it. */
+export function AccentHistory({
+  history,
+  value,
+  onPick,
+  disabled,
+}: {
+  history: string[];
+  value?: string | null;
+  onPick: (color: string) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  if (history.length === 0) return null;
+  return (
+    <div className="accent-history" role="group" aria-label={t("accent.history")}>
+      {history.map((color) => (
+        <button
+          key={color}
+          type="button"
+          className="accent-history__swatch"
+          style={{ background: color }}
+          title={color}
+          aria-label={`${t("accent.history")}: ${color}`}
+          aria-pressed={value?.toLowerCase() === color.toLowerCase()}
+          disabled={disabled}
+          onClick={() => onPick(color)}
+        />
+      ))}
+    </div>
+  );
+}
 
 /**
  * Picks an accent: the theme's own, the foreground colour (accented things read as plain ink on
@@ -19,11 +79,14 @@ export function AccentColorField({
   onChange,
   disabled,
   label,
+  history,
 }: {
   value: AccentChoice;
   onChange: (value: AccentChoice) => void;
   disabled?: boolean;
   label?: string;
+  /** Earlier colours to go back to, and a way to record a newly picked one (Account only). */
+  history?: { colors: string[]; remember: (color: string) => void };
 }) {
   const { t } = useI18n();
   const id = useId();
@@ -59,9 +122,23 @@ export function AccentColorField({
             aria-label={t("accent.custom")}
             value={custom ?? DEFAULT_ACCENT_COLOR}
             disabled={disabled}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              onChange(e.target.value);
+              history?.remember(e.target.value);
+            }}
           />
         </div>
+        {history ? (
+          <AccentHistory
+            history={history.colors}
+            value={custom}
+            disabled={disabled}
+            onPick={(color) => {
+              onChange(color);
+              history.remember(color);
+            }}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -81,6 +158,7 @@ export function AccentColorSettings() {
   const accentLocked = !!useSiteThemeLock("accentColor");
   const contrastLocked = !!useSitePreferenceLock("highContrast");
   const value: AccentChoice = applied.accent ?? "theme";
+  const { history, remember } = useAccentHistory();
 
   const setAccent = (next: AccentChoice) => {
     if (next === "foreground") {
@@ -94,7 +172,7 @@ export function AccentColorSettings() {
 
   return (
     <div className="stack">
-      <AccentColorField value={value} onChange={setAccent} disabled={accentLocked} />
+      <AccentColorField value={value} onChange={setAccent} disabled={accentLocked} history={{ colors: history, remember }} />
       <SiteLockHint themePart="accentColor" />
       <div className="bungalow-field">
         <label className="bungalow-check">

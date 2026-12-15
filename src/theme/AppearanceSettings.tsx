@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Button, Input, Select } from "../design-system/bungalow-79d923";
 import { useI18n, type MessageKey } from "../i18n/i18n";
+import { useSiteThemeLock } from "../sites/preferences";
+import { AccentHistory, useAccentHistory } from "./AccentColorField";
+import { useAccentColor } from "./accentColor";
 import {
   FONT_OPTIONS,
   MATERIAL_PALETTES,
@@ -42,6 +45,21 @@ export function AppearanceSettings() {
   const [status, setStatus] = useState<string | null>(null);
 
   const customAccent = userTheme.palette?.accent;
+  const { setAccentColor } = useAccentColor();
+  const accentLocked = !!useSiteThemeLock("accentColor");
+  const { history, remember } = useAccentHistory();
+
+  // A palette's accent only shows when no accent is picked in Account (that one wins over every
+  // palette), so picking one here also lets go of it, or the custom palette would seem to do nothing.
+  const setPaletteAccent = (hex: string) => {
+    const accent = hexToHslTriplet(hex);
+    if (!accentLocked) {
+      setAccentColor(null);
+      if (userTheme.shell?.accentForeground) updateUserTheme({ shell: { ...userTheme.shell, accentForeground: false } });
+    }
+    updateUserTheme({ palette: { ...(userTheme.palette ?? {}), accent, darkAccent: accent }, paletteId: null });
+    remember(hex);
+  };
 
   const setPaletteColor = (key: "secondaryAccent" | "tertiaryAccent", hex: string) => {
     const triplet = hexToHslTriplet(hex);
@@ -102,10 +120,7 @@ export function AppearanceSettings() {
             aria-label={t("appearance.paletteAccent")}
             className="accent-color-picker__swatch"
             value={customAccent ? hslTripletToHex(customAccent) : "#888888"}
-            onChange={(event) => {
-              const accent = hexToHslTriplet(event.target.value);
-              updateUserTheme({ palette: { ...(userTheme.palette ?? {}), accent, darkAccent: accent }, paletteId: null });
-            }}
+            onChange={(event) => setPaletteAccent(event.target.value)}
           />
           <input
             type="color"
@@ -121,6 +136,7 @@ export function AppearanceSettings() {
             value={userTheme.palette?.tertiaryAccent ? hslTripletToHex(userTheme.palette.tertiaryAccent) : "#888888"}
             onChange={(event) => setPaletteColor("tertiaryAccent", event.target.value)}
           />
+          <AccentHistory history={history} value={customAccent ? hslTripletToHex(customAccent) : null} onPick={setPaletteAccent} />
           {userTheme.palette ? (
             <Button type="button" variant="ghost" onClick={() => updateUserTheme({ palette: null, paletteId: null })}>
               {t("appearance.paletteClear")}

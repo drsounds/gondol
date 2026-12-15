@@ -947,3 +947,11 @@ tr:is(.action-row, .clickable-row)[data-selected]:hover > td {
   background: color-mix(in srgb, var(--bungalow-color-primary) 16%, transparent) !important;
 }
 :is(.action-row, tr.clickable-row)[data-selected] .entity-row__number { color: var(--bungalow-color-primary); }
+
+/* Earlier accent colours next to the colour pickers: round swatches, the one in use ringed. */
+.accent-history { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.accent-history__swatch {
+  width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--bungalow-color-border);
+}
+.accent-history__swatch[aria-pressed="true"] { outline: 2px solid var(--bungalow-color-ink); outline-offset: 2px; }
