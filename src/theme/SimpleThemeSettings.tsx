@@ -1,5 +1,6 @@
 import { Button } from "../design-system/bungalow-79d923";
 import { useI18n } from "../i18n/i18n";
+import { contrastRatio } from "./accentColor";
 import { SIMPLE_DEFAULT_COLORS, useThemeEditor, type SimpleColors } from "./userTheme";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -9,18 +10,20 @@ const PARTS = ["foreground", "background"] as const;
  * The simple engine's own text and background colours, one pair for light mode and one for dark.
  * Each shows the design system's colour until it is changed, and resets back to it.
  */
-export function SimpleThemeSettings() {
+export function SimpleThemeSettings({ field = "simple" }: { field?: "simple" | "colors" } = {}) {
   const { t } = useI18n();
   const { userTheme, updateUserTheme } = useThemeEditor();
-  const simple = userTheme.simple ?? {};
+  const simple = userTheme[field] ?? {};
   const setColors = (scheme: (typeof SCHEMES)[number], colors: SimpleColors | null) =>
-    updateUserTheme({ simple: { ...simple, [scheme]: colors } });
+    updateUserTheme({ [field]: { ...simple, [scheme]: colors } });
 
   return (
     <div className="stack">
       {SCHEMES.map((scheme) => {
         const own = simple[scheme] ?? {};
         const changed = !!(own.foreground || own.background);
+        const defaults = SIMPLE_DEFAULT_COLORS[scheme];
+        const ratio = contrastRatio(own.foreground ?? defaults.foreground, own.background ?? defaults.background);
         return (
           <div key={scheme} className="bungalow-field">
             <span className="bungalow-label">{t(scheme === "light" ? "appearance.simple.light" : "appearance.simple.dark")}</span>
@@ -42,6 +45,11 @@ export function SimpleThemeSettings() {
                 </Button>
               ) : null}
             </div>
+            {changed && ratio < 4.5 ? (
+              <span className="bungalow-help" role="alert">
+                {t("appearance.simple.lowContrast").replace("{ratio}", ratio.toFixed(1))}
+              </span>
+            ) : null}
           </div>
         );
       })}

@@ -27,6 +27,12 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** WCAG contrast ratio of two "#rrggbb" colours, 1–21. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** Same black-vs-white pick that CSS contrast-color() makes: whichever gives
  * the higher WCAG contrast ratio against the given color. */
 export function pickContrastColor(hex: string): "#111111" | "#ffffff" {
