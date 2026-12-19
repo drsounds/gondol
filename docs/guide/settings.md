@@ -62,7 +62,7 @@ checked the first time its settings are read.
 | `checkbox` | One checkbox | `true` / `false` | `default` |
 | `checkboxes` | A checkbox per option | The ticked options' values | `options`, `default` (a list) |
 | `text` | Free text over several lines | A string | `rows`, `maxLength`, `placeholder`, `default` |
-| `string` | One line: plain, `url`, `email` or `password` (masked) | A string | `format`, `pattern` (a regular expression the whole value must match), `maxLength`, `placeholder`, `default` |
+| `string` | One line: plain, `url`, `email`, `password` (masked) or `image` (an image address, picked from the host's media library or typed in) | A string | `format`, `pattern` (a regular expression the whole value must match), `maxLength`, `placeholder`, `default` |
 | `number` | A number field | A number | `min`, `max`, `step`, `integer`, `unit`, `placeholder`, `default` |
 
 Every setting has a `key` (unique in the app, never change it: it's what values are stored under),

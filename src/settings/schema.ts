@@ -86,12 +86,15 @@ const textSetting = z
   })
   .strict();
 
-/** A single-line string: plain, or a `url`, `email` or `password` (masked) field. */
+/**
+ * A single-line string: plain, or a `url`, `email` or `password` (masked) field, or an `image`: the
+ * address of an image, picked from the host's media library (`mediaHostHook`) or typed in.
+ */
 const stringSetting = z
   .object({
     ...common,
     type: z.literal("string"),
-    format: z.enum(["plain", "url", "email", "password"]).optional(),
+    format: z.enum(["plain", "url", "email", "password", "image"]).optional(),
     pattern: z.string().optional().meta({ description: "A regular expression the whole value must match." }),
     maxLength: z.number().int().min(1).optional(),
     placeholder: z.string().optional(),

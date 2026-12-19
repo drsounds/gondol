@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Checkbox, Icon, Input, Select, type IconName } from "../design-system/bungalow-79d923";
 import { useI18n, type MessageKey } from "../i18n/i18n";
 import { useRegisteredBundles } from "../apps/hooks";
@@ -17,6 +18,8 @@ import {
   type SettingSource,
 } from "./settings";
 import { AppResolversSection, useAppsWithResolvers } from "../resolvers/AppResolversSection";
+import { EntitySheet } from "../entities/EntitySheet";
+import { mediaHost } from "../media/host";
 
 /** The app (and submenus) open in each scope's panel, kept while the panel is away (e.g. a resolver's sheet). */
 const openPaths: Partial<Record<SettingScope, string[]>> = {};
@@ -411,9 +414,22 @@ function TypedField({
     );
   }
 
-  const type = setting.type === "number" ? "number" : setting.format === "password" ? "password" : setting.format === "url" ? "url" : setting.format === "email" ? "email" : "text";
+  const type =
+    setting.type === "number" ? "number" : setting.format === "password" ? "password" : setting.format === "url" || setting.format === "image" ? "url" : setting.format === "email" ? "email" : "text";
   return (
     <div className="app-settings__field">
+      {setting.type === "string" && setting.format === "image" ? (
+        <ImageSettingPicker
+          label={label}
+          value={draft || placeholder || ""}
+          disabled={disabled}
+          onPick={(src) => {
+            setDraft(src);
+            setProblem(null);
+            if (src !== stored) onChange(src);
+          }}
+        />
+      ) : null}
       <Input
         label={setting.type === "number" && setting.unit ? `${label} (${setting.unit})` : label}
         hint={hint}
@@ -438,6 +454,55 @@ function TypedField({
         }}
       />
       {reset}
+    </div>
+  );
+}
+
+/**
+ * An `image` string setting's preview and "Choose…" button: a sheet with the host's media library
+ * (`mediaHostHook`'s ImagePicker) whose pick is stored as the image's address. Without a media
+ * library only the address field shows.
+ */
+function ImageSettingPicker({ label, value, disabled, onPick }: { label: string; value: string; disabled: boolean; onPick: (src: string) => void }) {
+  const { t } = useI18n();
+  const host = mediaHost();
+  const images = host.useImages().data;
+  const [open, setOpen] = useState(false);
+  // An image uploaded in the picker may only reach the list once it has been reloaded.
+  const [pending, setPending] = useState<string | null>(null);
+  const current = images?.find((image) => image.src && image.src === value);
+
+  useEffect(() => {
+    if (!pending) return;
+    const src = images?.find((image) => image.id === pending)?.src;
+    if (src) {
+      setPending(null);
+      onPick(src);
+    }
+  }, [pending, images, onPick]);
+
+  if (!host.ImagePicker) return null;
+  const Picker = host.ImagePicker;
+  return (
+    <div className="app-settings__image">
+      {value ? <img className="app-settings__image-preview" src={value} alt="" /> : null}
+      <Button type="button" variant="outline" size="sm" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        {t("covers.choose")}
+      </Button>
+      {open
+        ? createPortal(
+            <EntitySheet title={label} ariaLabel={label} closeLabel={t("sheet.close")} onClose={() => setOpen(false)}>
+              <Picker
+                value={current?.id ?? null}
+                onChange={(mediaId) => {
+                  setOpen(false);
+                  setPending(mediaId);
+                }}
+              />
+            </EntitySheet>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

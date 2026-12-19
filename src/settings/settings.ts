@@ -96,7 +96,7 @@ export function settingValueProblem(setting: AppSetting, value: AppSettingValue 
   }
   if (setting.type === "string" && typeof value === "string" && value) {
     if (setting.pattern && !new RegExp(`^(?:${setting.pattern})$`).test(value)) return "settings.invalidPattern";
-    if (setting.format === "url" && !/^https?:\/\/[^\s/]+/i.test(value)) return "settings.invalidUrl";
+    if ((setting.format === "url" || setting.format === "image") && !/^https?:\/\/[^\s/]+/i.test(value)) return "settings.invalidUrl";
     if (setting.format === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) return "settings.invalidEmail";
   }
   if ((setting.type === "string" || setting.type === "text") && setting.maxLength && typeof value === "string" && value.length > setting.maxLength) {
