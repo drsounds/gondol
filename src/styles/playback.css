@@ -259,7 +259,7 @@
 }
 
 /* ---- "Play with…": over Now playing --------------------------------------------------------- */
-.playback-choice .sheet-backdrop { z-index: 110; }
+.playback-choice__backdrop.sheet-backdrop { z-index: 110; }
 .playback-matches { display: flex; flex-direction: column; gap: 0.25rem; }
 .playback-match {
   display: flex;
