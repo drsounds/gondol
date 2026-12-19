@@ -114,3 +114,7 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+/* An image setting: its preview and "Choose…" (the media library) above the address field. */
+.app-settings__image { align-items: center; display: flex; gap: 0.75rem; margin-bottom: 0.5rem; }
+.app-settings__image-preview { background: var(--bungalow-color-surface); border-radius: 0.375rem; height: 3.5rem; max-width: 7rem; object-fit: contain; }
