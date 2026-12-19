@@ -36,6 +36,7 @@ export function PlayWithSheet() {
   return (
     <div className="playback-choice">
       <EntitySheet
+        className="playback-choice__backdrop"
         title={t("playback.playWithTitle")}
         subtitle={name}
         onClose={() => choice.answer(null)}

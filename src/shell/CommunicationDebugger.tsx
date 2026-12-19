@@ -187,7 +187,7 @@ export function CommunicationDebugger() {
         Communication debugger
       </Button>
       <div className="communication-debugger" hidden={!open}>
-        <EntitySheet title="Communication debugger" onClose={() => setOpen(false)} closeLabel="Close">
+        <EntitySheet portal={false} title="Communication debugger" onClose={() => setOpen(false)} closeLabel="Close">
           <DebuggerPanel />
         </EntitySheet>
       </div>

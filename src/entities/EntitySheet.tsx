@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ActionMenu, type MenuAction } from "./ActionMenu";
 import { EntityPlayButton } from "./EntityHeader";
@@ -44,6 +45,14 @@ interface EntitySheetProps {
    * or "Change" (edit). On a routed sheet each step is a URL: `…/new/<step>`, `…/edit/<step>`.
    */
   steps?: SheetStepDef[];
+  /** Extra class names on the backdrop (`.sheet-backdrop`), e.g. to lift one sheet above others. */
+  className?: string;
+  /**
+   * The sheet is rendered into `document.body` by default, so it covers the whole app, the
+   * phone's tab bar and the player included, wherever in the page it's opened (a `.hero-page`,
+   * a transformed or isolated parent, …). `false` keeps it where it's rendered.
+   */
+  portal?: boolean;
   children: ReactNode;
 }
 
@@ -69,6 +78,8 @@ export function EntitySheet({
   draft,
   draftKey,
   steps = [],
+  className,
+  portal = true,
   children,
 }: EntitySheetProps) {
   const { t, intlLocale } = useI18n();
@@ -180,10 +191,10 @@ export function EntitySheet({
   );
   const footerRow = footer ? <div className="sheet__footer">{footer}</div> : null;
 
-  return (
+  const sheet = (
     <SheetDraftProviders value={drafts.state} registry={drafts.registry}>
     <SheetStepsContext.Provider value={stepState}>
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={className ? `sheet-backdrop ${className}` : "sheet-backdrop"} onClick={onClose}>
       <div className={preview ? "sheet sheet--split" : "sheet"} role="dialog" aria-modal="true" aria-label={ariaLabel} onClick={stop}>
         <div className="sheet__header">
           <div style={{ display: 'flex', flex: 1, flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
@@ -230,4 +241,7 @@ export function EntitySheet({
     </SheetStepsContext.Provider>
     </SheetDraftProviders>
   );
+  // Out of the page's stacking contexts, so nothing in the shell (the tab bar, the dock) can sit
+  // on top of it. Server rendering has no document, so the sheet stays in place there.
+  return portal && typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 }
