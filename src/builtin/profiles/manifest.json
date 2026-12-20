@@ -1,0 +1,39 @@
+{
+  "$schema": "../../apps/manifest.schema.json",
+  "id": "profiles",
+  "slug": "profiles",
+  "name": { "en": "Profiles", "sv": "Profiler" },
+  "description": {
+    "en": "Optional public or private user profiles with a username, a round profile image and a header image. Follow people by adding them to your library; followers, following and playlists can each be kept private.",
+    "sv": "Valfria offentliga eller privata användarprofiler med användarnamn, rund profilbild och sidhuvudsbild. Följ människor genom att lägga dem i ditt bibliotek; följare, följer och spellistor kan var och en hållas privata."
+  },
+  "iconName": "user",
+  "defaultFeatureId": "profiles",
+  "dependencies": ["library", "playlists"],
+  "defaultActive": true,
+  "roles": ["consumer", "creator"],
+  "features": [
+    {
+      "id": "profiles",
+      "name": { "en": "Profiles", "sv": "Profiler" },
+      "description": { "en": "Find people and edit your own profile", "sv": "Hitta människor och redigera din egen profil" },
+      "path": "profiles",
+      "iconName": "user",
+      "actions": [
+        { "id": "profiles.open", "title": "Go to Profiles", "category": "Profiles", "iconName": "user", "navigate": "/profiles", "keywords": ["profile", "user", "followers", "profil", "användare", "följare"], "aspects": ["view"] },
+        { "id": "profiles.new", "title": "Create my profile", "category": "Profiles", "iconName": "plus", "navigate": "/profiles/new", "keywords": ["profile", "create", "profil", "skapa"], "aspects": ["create"] }
+      ],
+      "browse": { "label": "nav.profiles", "iconName": "user", "hue": 200, "order": 45 }
+    }
+  ],
+  "entities": {
+    "user": {
+      "slug": "user",
+      "view": "/profiles/{key}",
+      "edit": "/profiles/{key}/edit",
+      "art": { "iconName": "user", "hue": 200, "shape": "round" },
+      "source": { "table": "profiles", "columns": "id, display_name", "label": "display_name" }
+    }
+  },
+  "staticPaths": ["/profiles/new"]
+}
