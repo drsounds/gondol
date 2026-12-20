@@ -6,6 +6,8 @@ import { sessionUserId } from "../../../supabase/session";
 import { useLibrary } from "../../library/models/library";
 import type { ProfileRow } from "./types";
 
+export { isValidUsername, suggestUsername, USERNAME_PATTERN } from "./username";
+
 /**
  * Optional public and private user profiles. A profile is the row `profiles.id = user_id`, so its
  * entity URI (`<scheme>:user:<id>`) is the account's own. Following is saving that URI to the
@@ -13,24 +15,6 @@ import type { ProfileRow } from "./types";
  * account saved. Another user's profile, its images, counts and lists are read through
  * SECURITY DEFINER functions, which apply the profile's privacy settings.
  */
-
-export const USERNAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-/** Whether `value` can be a username: 3–32 lowercase letters and digits, single hyphens between. */
-export function isValidUsername(value: string): boolean {
-  return value.length >= 3 && value.length <= 32 && USERNAME_PATTERN.test(value);
-}
-
-/** What a user types, turned into the closest valid username ("Ada Lovelace!" → "ada-lovelace"). */
-export function suggestUsername(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-}
 
 export interface ProfileImage {
   id: string;

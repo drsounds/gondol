@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isValidUsername, suggestUsername } from "./profiles";
+import { isValidUsername, suggestUsername } from "./username";
 
 describe("usernames", () => {
   test("accepts lowercase kebab-case of 3–32 characters", () => {

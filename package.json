@@ -231,6 +231,7 @@
     "./builtin/profiles/models/db": "./src/builtin/profiles/models/db.ts",
     "./builtin/profiles/models/profiles": "./src/builtin/profiles/models/profiles.ts",
     "./builtin/profiles/models/types": "./src/builtin/profiles/models/types.ts",
+    "./builtin/profiles/models/username": "./src/builtin/profiles/models/username.ts",
     "./builtin/projects/features/projects/src/pages/ProjectsPage": "./src/builtin/projects/features/projects/src/pages/ProjectsPage.tsx",
     "./builtin/projects": "./src/builtin/projects/index.ts",
     "./builtin/projects/models/projects": "./src/builtin/projects/models/projects.ts",
