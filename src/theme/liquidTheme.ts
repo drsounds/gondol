@@ -101,9 +101,15 @@ export interface LiquidSettings {
   tintAmount?: number;
   /** The rims and sheen catch the light as the content scrolls. Default on. */
   reflections?: boolean;
+  /** Neon light: the rims, edges and text of the glass glow in a colour. Default off. */
+  neon?: boolean;
+  /** "#rrggbb" of the neon light; unset = the tint, else the accent. */
+  neonColor?: string | null;
+  /** How strongly the neon glows, 0–100. Default 60. */
+  neonAmount?: number;
 }
 
-export const LIQUID_DEFAULTS = { strength: 60, opacity: 35, tintAmount: 25, backgroundDim: 0 } as const;
+export const LIQUID_DEFAULTS = { strength: 60, opacity: 35, tintAmount: 25, backgroundDim: 0, neonAmount: 60 } as const;
 
 /** Apple's system blue, the accent when the glass has no tint. */
 const LIQUID_ACCENT = "#0a84ff";
@@ -122,6 +128,15 @@ export function liquidTintAmount(settings: LiquidSettings | null | undefined): n
 }
 export function liquidBackgroundDim(settings: LiquidSettings | null | undefined): number {
   return clamp(settings?.backgroundDim, LIQUID_DEFAULTS.backgroundDim);
+}
+
+export function liquidNeonAmount(settings: LiquidSettings | null | undefined): number {
+  return clamp(settings?.neonAmount, LIQUID_DEFAULTS.neonAmount);
+}
+/** The neon light's colour: its own, else the glass tint, else the accent. */
+export function liquidNeonColor(settings: LiquidSettings | null | undefined): string {
+  const pick = [settings?.neonColor, settings?.tint].find((c) => c && /^#[0-9a-f]{6}$/i.test(c));
+  return pick || LIQUID_ACCENT;
 }
 
 export function liquidBackgroundOf(settings: LiquidSettings | null | undefined): LiquidBackground {
@@ -171,5 +186,17 @@ export function liquidVars(settings: LiquidSettings | null | undefined): Record<
     "--liquid-fill": `${opacity}%`,
     "--liquid-tint": settings?.tint || "#ffffff",
     "--liquid-tint-amount": `${liquidTintAmount(settings)}%`,
+    ...(settings?.neon ? liquidNeonVars(settings) : {}),
+  };
+}
+
+/** The neon light's variables (liquid.css, `data-liquid-neon`): colour, as a triplet for rgb(), and strength 0–1. */
+function liquidNeonVars(settings: LiquidSettings): Record<string, string> {
+  const color = liquidNeonColor(settings);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return {
+    "--liquid-neon": color,
+    "--liquid-neon-rgb": `${r} ${g} ${b}`,
+    "--liquid-neon-k": (liquidNeonAmount(settings) / 100).toFixed(2),
   };
 }

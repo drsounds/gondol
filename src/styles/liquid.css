@@ -88,6 +88,55 @@
   initial-value: 150deg;
 }
 
+/* ── Neon light (data-liquid-neon, liquidVars()) ─────────────────────────────
+   The rims turn into lines of coloured light and the glass glows round its
+   edges: --liquid-neon (colour), --liquid-neon-rgb, --liquid-neon-k (0–1). */
+
+:root[data-theme-engine="liquid"][data-liquid-neon] {
+  --liquid-rim-color: var(--liquid-neon-rgb);
+  --liquid-rim: calc(0.55 + var(--liquid-neon-k) * 0.45);
+  --liquid-neon-halo:
+    0 0 calc(var(--liquid-neon-k) * 20px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.5)),
+    0 0 calc(var(--liquid-neon-k) * 3px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.9));
+  --liquid-drop: var(--liquid-neon-halo), 0 8px 28px rgb(15 23 42 / 0.14);
+  --liquid-edge: rgb(var(--liquid-neon-rgb) / 0.8);
+  --bungalow-color-border: rgb(var(--liquid-neon-rgb) / 0.45);
+  --liquid-neon-text: 0 0 calc(var(--liquid-neon-k) * 10px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.8));
+}
+:root[data-theme-engine="liquid"][data-liquid-neon][data-color-scheme="dark"] {
+  --liquid-drop: var(--liquid-neon-halo), 0 10px 32px rgb(0 0 0 / 0.45);
+}
+/* The rims are a hairline plus two crescents; neon adds a full, bright line round every edge. */
+:root[data-theme-engine="liquid"][data-liquid-neon] {
+  --liquid-rims:
+    inset calc(var(--liquid-lx, -0.5) * -1.5px) calc(var(--liquid-ly, -0.87) * -1.5px) 0.5px -0.5px rgb(var(--liquid-neon-rgb) / var(--liquid-rim)),
+    inset calc(var(--liquid-lx, -0.5) * 1.5px) calc(var(--liquid-ly, -0.87) * 1.5px) 1px -0.5px rgb(var(--liquid-neon-rgb) / calc(var(--liquid-rim) * 0.45)),
+    inset 0 0 0 1px rgb(var(--liquid-neon-rgb) / calc(0.35 + var(--liquid-neon-k) * 0.5)),
+    inset 0 0 calc(var(--liquid-neon-k) * 14px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.25));
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(h1, h2, h3, .panel-title, .nav-item[aria-current="page"], [role="tab"][aria-selected="true"]:not(.bungalow-button)) {
+  text-shadow: var(--liquid-neon-text);
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(.nav-item[aria-current="page"], [role="tab"][aria-selected="true"]:not(.bungalow-button)) {
+  color: var(--liquid-neon);
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] svg {
+  filter: drop-shadow(0 0 calc(var(--liquid-neon-k) * 4px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.8)));
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(.bungalow-button--solid, .plus-button):not(.walkthrough__tooltip *) {
+  box-shadow: var(--liquid-rims), 0 0 calc(var(--liquid-neon-k) * 18px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.6));
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(.bungalow-input, .bungalow-select, .chrome-bar__search, textarea) {
+  box-shadow: inset 0 0 0 1px rgb(var(--liquid-neon-rgb) / 0.4);
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(.bungalow-input, .bungalow-select, textarea):focus,
+:root[data-theme-engine="liquid"][data-liquid-neon] .chrome-bar__search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--liquid-neon), 0 0 calc(var(--liquid-neon-k) * 14px) rgb(var(--liquid-neon-rgb) / 0.6);
+}
+:root[data-theme-engine="liquid"][data-liquid-neon] :is(.bungalow-button, .chrome-nav-btn, .chip, .plus-button):hover:not(:disabled) {
+  box-shadow: var(--liquid-rims), 0 0 calc(var(--liquid-neon-k) * 24px) rgb(var(--liquid-neon-rgb) / calc(var(--liquid-neon-k) * 0.7));
+}
+
 /* ── Backdrop and frame ───────────────────────────────────────────────────── */
 
 .liquid-backdrop {

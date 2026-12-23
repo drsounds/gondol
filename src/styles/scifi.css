@@ -1,0 +1,193 @@
+/* ── Sci-fi theme engine (src/theme/scifiTheme.ts) ────────────────────────────
+   A starship interface: dark panels over a background of one's own, thin neon
+   lines with HUD brackets in the corners, and one customisable light. The
+   engine sets data-theme-engine="scifi" and:
+
+     --scifi-light, --scifi-light-2   the lights (accent, opposite corners)
+     --scifi-glow                     0–2, how brightly lines and text glow
+     --scifi-edge                     length of the corner brackets
+
+   <SciFiBackdrop/> paints the background on .scifi-backdrop. */
+
+:root[data-theme-engine="scifi"] {
+  --_g: var(--scifi-glow, 1);
+  --scifi-line: color-mix(in srgb, var(--scifi-light) 70%, transparent);
+  --scifi-line-soft: color-mix(in srgb, var(--scifi-light) 28%, transparent);
+  --scifi-panel: rgb(4 8 20 / 0.72);
+  --scifi-panel-solid: rgb(6 10 24 / 0.94);
+  --scifi-halo: 0 0 calc(10px * var(--_g)) color-mix(in srgb, var(--scifi-light) calc(45% * var(--_g)), transparent);
+  --scifi-text-glow: 0 0 calc(8px * var(--_g)) color-mix(in srgb, var(--scifi-light) calc(60% * var(--_g)), transparent);
+  /* Brackets: four L-shaped corners drawn as gradients, which box-shadow glow never clips. */
+  --scifi-brackets:
+    linear-gradient(var(--scifi-light), var(--scifi-light)) top left / var(--scifi-edge) 2px,
+    linear-gradient(var(--scifi-light), var(--scifi-light)) top left / 2px var(--scifi-edge),
+    linear-gradient(var(--scifi-light-2), var(--scifi-light-2)) top right / var(--scifi-edge) 2px,
+    linear-gradient(var(--scifi-light-2), var(--scifi-light-2)) top right / 2px var(--scifi-edge),
+    linear-gradient(var(--scifi-light-2), var(--scifi-light-2)) bottom left / var(--scifi-edge) 2px,
+    linear-gradient(var(--scifi-light-2), var(--scifi-light-2)) bottom left / 2px var(--scifi-edge),
+    linear-gradient(var(--scifi-light), var(--scifi-light)) bottom right / var(--scifi-edge) 2px,
+    linear-gradient(var(--scifi-light), var(--scifi-light)) bottom right / 2px var(--scifi-edge);
+
+  --bungalow-color-border: var(--scifi-line-soft);
+  --app-frame-radius: 2px;
+  --bungalow-radius-sm: 2px;
+  --bungalow-radius-md: 2px;
+  --bungalow-radius-pill: 2px;
+  --bungalow-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+  color-scheme: dark;
+  background: #02040b;
+}
+
+.scifi-backdrop {
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+}
+.scifi-backdrop__image,
+.scifi-backdrop__dim { inset: 0; position: absolute; }
+.scifi-backdrop__dim { background: #02040b; }
+.scifi-backdrop[data-grid]::after {
+  background:
+    repeating-linear-gradient(to right, var(--scifi-line-soft) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(to bottom, var(--scifi-line-soft) 0 1px, transparent 1px 48px);
+  content: "";
+  inset: 0;
+  opacity: 0.35;
+  position: absolute;
+}
+
+:root[data-theme-engine="scifi"] body,
+:root[data-theme-engine="scifi"] .app-frame,
+:root[data-theme-engine="scifi"] .chrome-bar { background: transparent; }
+:root[data-theme-engine="scifi"] .chrome-bar { border: 0; box-shadow: none; }
+
+/* ── Panels: neon outline, glow and HUD brackets ──────────────────────────── */
+
+:root[data-theme-engine="scifi"] .app-main { background: var(--scifi-panel); }
+@media (min-width: 64rem) {
+  :root[data-theme-engine="scifi"] :is(.app-main, .sidebar-column > .bottom-nav, .app-submenu, .sidebar-library) {
+    background: var(--scifi-brackets), var(--scifi-panel);
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+    border: 1px solid var(--scifi-line);
+    border-radius: var(--app-frame-radius);
+    box-shadow: var(--scifi-halo), inset 0 0 calc(24px * var(--_g)) color-mix(in srgb, var(--scifi-light) calc(10% * var(--_g)), transparent);
+  }
+}
+
+:root[data-theme-engine="scifi"] :is(.bungalow-card, .sheet, .action-menu, .share-sheet, .nav-drawer) {
+  background: var(--scifi-brackets), var(--scifi-panel-solid);
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  border: 1px solid var(--scifi-line);
+  border-radius: 2px;
+  box-shadow: var(--scifi-halo);
+}
+:root[data-theme-engine="scifi"] :is(.sheet__header, .sheet__footer) {
+  background: transparent;
+  border-color: var(--scifi-line-soft);
+}
+:root[data-theme-engine="scifi"] .top-bar { background: transparent; border-bottom: 1px solid var(--scifi-line-soft); }
+
+/* ── Text: headings glow, labels in capitals ──────────────────────────────── */
+
+:root[data-theme-engine="scifi"] :is(h1, h2, h3, .panel-title, .bungalow-label) {
+  letter-spacing: 0.08em;
+  text-shadow: var(--scifi-text-glow);
+  text-transform: uppercase;
+}
+:root[data-theme-engine="scifi"] svg { filter: drop-shadow(0 0 calc(3px * var(--_g)) color-mix(in srgb, var(--scifi-light) 70%, transparent)); }
+
+/* ── Buttons: outlined in light, brackets on the corners, filled when primary ── */
+
+:root[data-theme-engine="scifi"] :is(.bungalow-button, .chrome-nav-btn, .chip, .plus-button, .action-menu-trigger):not(.walkthrough__tooltip *) {
+  background: var(--scifi-brackets), color-mix(in srgb, var(--scifi-light) 7%, transparent);
+  background-repeat: no-repeat;
+  border: 1px solid var(--scifi-line);
+  border-radius: 2px;
+  box-shadow: var(--scifi-halo);
+  color: var(--bungalow-color-ink);
+  letter-spacing: 0.06em;
+  text-shadow: var(--scifi-text-glow);
+  text-transform: uppercase;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+:root[data-theme-engine="scifi"] :is(.bungalow-button--solid, .plus-button):not(.bungalow-tone-default):not(.walkthrough__tooltip *) {
+  background: var(--scifi-brackets), color-mix(in srgb, var(--scifi-light) 22%, transparent);
+  background-repeat: no-repeat;
+  color: color-mix(in srgb, var(--scifi-light) 55%, #fff);
+}
+:root[data-theme-engine="scifi"] .bungalow-button--ghost:not(.walkthrough__tooltip *) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-theme-engine="scifi"] :is(.bungalow-button, .chrome-nav-btn, .chip, .plus-button):hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--scifi-light) 20%, transparent);
+  box-shadow: 0 0 calc(18px * var(--_g)) color-mix(in srgb, var(--scifi-light) calc(65% * var(--_g)), transparent);
+}
+:root[data-theme-engine="scifi"] .chip[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--scifi-light) 28%, transparent);
+  color: color-mix(in srgb, var(--scifi-light) 55%, #fff);
+}
+
+/* ── Fields: an underline of light, brackets on focus ─────────────────────── */
+
+:root[data-theme-engine="scifi"] :is(.bungalow-input, .bungalow-select, .chrome-bar__search, textarea) {
+  background-color: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--scifi-line-soft);
+  border-bottom-color: var(--scifi-line);
+  border-radius: 2px;
+}
+:root[data-theme-engine="scifi"] :is(.bungalow-input, .bungalow-select, textarea):focus,
+:root[data-theme-engine="scifi"] .chrome-bar__search:focus-within {
+  border-color: var(--scifi-light);
+  box-shadow: var(--scifi-halo);
+  outline: none;
+}
+
+/* ── Navigation, tabs, tables ─────────────────────────────────────────────── */
+
+:root[data-theme-engine="scifi"] :is(.nav-item[aria-current="page"], [role="tab"][aria-selected="true"]:not(.bungalow-button)) {
+  background: linear-gradient(to right, color-mix(in srgb, var(--scifi-light) 22%, transparent), transparent);
+  border-left: 2px solid var(--scifi-light);
+  box-shadow: var(--scifi-halo);
+  color: var(--scifi-light);
+  text-shadow: var(--scifi-text-glow);
+}
+:root[data-theme-engine="scifi"] :is(.nav-item, [role="tab"]:not(.bungalow-button)):hover {
+  background: color-mix(in srgb, var(--scifi-light) 10%, transparent);
+}
+:root[data-theme-engine="scifi"] .data-table thead th {
+  background: transparent;
+  border-bottom: 1px solid var(--scifi-line);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:root[data-theme-engine="scifi"] .data-table :is(td, th) { border-color: var(--scifi-line-soft); }
+:root[data-theme-engine="scifi"] .data-table tbody tr:hover td { background-color: color-mix(in srgb, var(--scifi-light) 10%, transparent); }
+
+:root[data-theme-engine="scifi"] ::selection { background: color-mix(in srgb, var(--scifi-light) 40%, transparent); }
+:root[data-theme-engine="scifi"] .bungalow-badge { border: 1px solid var(--scifi-line); box-shadow: var(--scifi-halo); }
+
+/* Scanlines, like the TUI engine's. */
+:root[data-theme-engine="scifi"][data-scifi-scanlines]::after {
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.28) 0 1px, transparent 1px 3px);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: 2147483000;
+}
+
+@media (max-width: 63.99rem) {
+  :root[data-theme-engine="scifi"] .app-main { border: 0; box-shadow: none; }
+  :root[data-theme-engine="scifi"] .bottom-nav {
+    background: var(--scifi-panel-solid);
+    border-top: 1px solid var(--scifi-line);
+    box-shadow: 0 -2px calc(14px * var(--_g)) color-mix(in srgb, var(--scifi-light) calc(35% * var(--_g)), transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme-engine="scifi"] { --scifi-panel: rgb(4 8 20 / 0.95); }
+}

@@ -6,6 +6,8 @@ import { MediaPickerDialog } from "../media/MediaPickerDialog";
 import {
   LIQUID_BACKGROUNDS,
   liquidBackgroundDim,
+  liquidNeonAmount,
+  liquidNeonColor,
   liquidOpacity,
   liquidStrength,
   type LiquidBackground,
@@ -121,6 +123,28 @@ export function LiquidThemeSettings() {
           value={liquid.tintAmount ?? 25}
           onChange={(tintAmount) => update({ tintAmount })}
         />
+      ) : null}
+      <div className="bungalow-field">
+        <label className="bungalow-check">
+          <input type="checkbox" checked={!!liquid.neon} onChange={(e) => update({ neon: e.target.checked })} />
+          <span>{t("appearance.liquid.neon")}</span>
+        </label>
+        {liquid.neon ? (
+          <div className="accent-color-picker">
+            <input
+              type="color"
+              aria-label={t("appearance.liquid.neonColor")}
+              title={t("appearance.liquid.neonColor")}
+              className="accent-color-picker__swatch"
+              value={liquidNeonColor(liquid)}
+              onChange={(event) => update({ neonColor: event.target.value })}
+            />
+            <span className="bungalow-label">{t("appearance.liquid.neonColor")}</span>
+          </div>
+        ) : null}
+      </div>
+      {liquid.neon ? (
+        <RangeField label={t("appearance.liquid.neonAmount")} min={0} max={100} value={liquidNeonAmount(liquid)} onChange={(neonAmount) => update({ neonAmount })} />
       ) : null}
       <label className="bungalow-check">
         <input type="checkbox" checked={liquid.reflections !== false} onChange={(e) => update({ reflections: e.target.checked })} />
