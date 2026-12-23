@@ -13,6 +13,8 @@ import { aeroUserTheme, resolveAeroColors, type AeroSettings } from "./aeroTheme
 import { tuiStyleOf, tuiUserTheme, tuiVars, type TuiSettings } from "./tuiTheme";
 import { liquidUserTheme, liquidVars, type LiquidSettings } from "./liquidTheme";
 import { LiquidBackdrop } from "./LiquidBackdrop";
+import { scifiUserTheme, scifiVars, type SciFiSettings } from "./scifiTheme";
+import { SciFiBackdrop } from "./SciFiBackdrop";
 import { isSiteThemeLocked, siteThemePartValue, useSite, type SiteTheme, type SiteThemePart } from "../sites/sites";
 import { resolveSitePreference, isSitePreferenceLocked, sitePreferenceValue } from "../sites/preferences";
 import type { SavedIconStyle } from "./savedIcon";
@@ -113,6 +115,8 @@ export interface UserTheme {
   tui?: TuiSettings | null;
   /** Settings of the Liquid (glass) engine (src/theme/liquidTheme.ts); ignored by the other engines. */
   liquid?: LiquidSettings | null;
+  /** Settings of the sci-fi engine (src/theme/scifiTheme.ts); ignored by the other engines. */
+  scifi?: SciFiSettings | null;
   /** Settings of the simple engine (its own text and background colours); ignored by the other engines. */
   simple?: SimpleSettings | null;
   /** The advanced engine's own custom text and background colours per colour scheme, on top of the
@@ -120,7 +124,7 @@ export interface UserTheme {
   colors?: SimpleSettings | null;
   /** Only set on the theme an engine other than the advanced one derives (simpleUserTheme,
    * aeroUserTheme, tuiUserTheme, liquidUserTheme), never stored. */
-  engine?: "simple" | "aero" | "tui" | "liquid";
+  engine?: "simple" | "aero" | "tui" | "liquid" | "scifi";
   /** Neon flavor: glow strength, percent (0–200, default 100). */
   neonGlow?: number;
   /** Neon flavor: CRT scanline overlay. */
@@ -378,8 +382,8 @@ const ENGINE_STORAGE_KEY = "cashflow-theme-engine";
  * palettes, flavors and preferences on top. Switching to "simple" applies
  * nothing from the advanced theme but keeps it stored, so switching back
  * restores it. */
-export type ThemeEngine = "simple" | "advanced" | "aero" | "tui" | "liquid";
-export const THEME_ENGINES: ThemeEngine[] = ["simple", "advanced", "aero", "tui", "liquid"];
+export type ThemeEngine = "simple" | "advanced" | "aero" | "tui" | "liquid" | "scifi";
+export const THEME_ENGINES: ThemeEngine[] = ["simple", "advanced", "aero", "tui", "liquid", "scifi"];
 
 export function isThemeEngine(value: unknown): value is ThemeEngine {
   return typeof value === "string" && (THEME_ENGINES as string[]).includes(value);
@@ -507,6 +511,14 @@ const MANAGED_VARS = [
   "--liquid-fill",
   "--liquid-tint",
   "--liquid-tint-amount",
+  "--liquid-neon",
+  "--liquid-neon-rgb",
+  "--liquid-neon-k",
+  // src/theme/scifiTheme.ts, scifiVars()
+  "--scifi-light",
+  "--scifi-light-2",
+  "--scifi-glow",
+  "--scifi-edge",
 ];
 
 export type ComputedVars = Record<string, string>;
@@ -655,6 +667,8 @@ export function computeThemeVars(theme: UserTheme, isDark: boolean, accentOverri
 
   if (theme.engine === "tui") Object.assign(vars, tuiVars(theme.tui));
 
+  if (theme.engine === "scifi") Object.assign(vars, scifiVars(theme.scifi));
+
   if (theme.engine === "liquid") {
     Object.assign(vars, liquidVars(theme.liquid));
     // Surfaces are glass too: a wash of the ink over whatever is behind, never an opaque grey.
@@ -721,6 +735,8 @@ function attributesFor(theme: UserTheme, shell: Record<string, string | null> = 
     "data-aero-ambient": theme.engine === "aero" && theme.aero?.ambient !== false ? "" : null,
     "data-aero-glass": theme.engine === "aero" && theme.aero?.glass !== false ? "" : null,
     "data-neon-scanlines": (flavor === "neon" && theme.neonScanlines) || (theme.engine === "tui" && theme.tui?.scanlines) ? "" : null,
+    "data-scifi-scanlines": theme.engine === "scifi" && theme.scifi?.scanlines ? "" : null,
+    "data-liquid-neon": theme.engine === "liquid" && theme.liquid?.neon ? "" : null,
     "data-tui-style": theme.engine === "tui" ? tuiStyleOf(theme.tui) : null,
     "data-pixel-font": theme.fontFamily === "unscii" ? "" : null,
   };
@@ -952,7 +968,9 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
             ? tuiUserTheme(appliedTheme.tui)
             : appliedEngine === "liquid"
               ? liquidUserTheme(appliedTheme.liquid)
-              : simpleUserTheme(appliedTheme.simple);
+              : appliedEngine === "scifi"
+                ? scifiUserTheme(appliedTheme.scifi)
+                : simpleUserTheme(appliedTheme.simple);
     // The site's layout style: locked, or a default where the theme sets none.
     const layoutStyle = resolveSitePreference(siteLayout, "layoutStyle", base.layoutStyle);
     return layoutStyle ? { ...base, layoutStyle } : base;
@@ -1034,7 +1052,7 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     // A chosen accent wins over the theme's own, and the TUI engine has its own accent among its
     // colours. The foreground accent is applied by the stylesheet (data-accent).
-    const accentOverridden = effectiveAccent != null && appliedEngine !== "tui";
+    const accentOverridden = effectiveAccent != null && appliedEngine !== "tui" && appliedEngine !== "scifi";
     // applyVars() clears every managed property it isn't given, --bungalow-color-primary
     // included, so the chosen accent has to be part of the vars or any settings change
     // would reset it to the default.
@@ -1105,9 +1123,9 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
       // object; loading or resetting an advanced theme keeps them.
       replaceUserTheme: (next) => {
         setEngineChosen(true);
-        persist({ simple: userTheme.simple, aero: userTheme.aero, tui: userTheme.tui, liquid: userTheme.liquid, shell: userTheme.shell, ...next });
+        persist({ simple: userTheme.simple, aero: userTheme.aero, tui: userTheme.tui, liquid: userTheme.liquid, scifi: userTheme.scifi, shell: userTheme.shell, ...next });
       },
-      resetUserTheme: () => persist({ ...defaultUserTheme(), simple: userTheme.simple, aero: userTheme.aero, tui: userTheme.tui, liquid: userTheme.liquid, shell: userTheme.shell }),
+      resetUserTheme: () => persist({ ...defaultUserTheme(), simple: userTheme.simple, aero: userTheme.aero, tui: userTheme.tui, liquid: userTheme.liquid, scifi: userTheme.scifi, shell: userTheme.shell }),
       savedThemes,
       saveCurrentTheme: (name) =>
         persistSaved([
@@ -1125,6 +1143,7 @@ export function UserThemeProvider({ children }: { children: ReactNode }) {
   return (
     <UserThemeContext.Provider value={value}>
       {children}
+      {hydrated && activeTheme.engine === "scifi" ? <SciFiBackdrop settings={activeTheme.scifi ?? {}} /> : null}
       {hydrated && activeTheme.engine === "liquid" ? <LiquidBackdrop settings={activeTheme.liquid ?? {}} dark={isDark} /> : null}
     </UserThemeContext.Provider>
   );
