@@ -3,7 +3,7 @@ import { hexToHslTriplet, type CustomPalette, type UserTheme } from "./userTheme
 /**
  * Sci-fi theme engine: the app as the interface of a starship. A dark screen over a background of
  * one's own (a built-in one painted in CSS, or any image), panels and buttons drawn as thin neon
- * lines with HUD brackets in the corners, and one customisable "light" (the accent) that the
+ * lines with chamfered, curved or round edges (`edges`), and one customisable "light" (the accent) that the
  * lines, text and focus glow with.
  *
  * Settings live on UserTheme.scifi, so they sync with the rest of the appearance settings.
@@ -67,6 +67,9 @@ export const SCIFI_BACKGROUNDS: SciFiBackground[] = [
 
 export const DEFAULT_SCIFI_BACKGROUND = SCIFI_BACKGROUNDS[0];
 
+export type SciFiEdges = "chamfer" | "curved" | "round";
+export const SCIFI_EDGES: SciFiEdges[] = ["chamfer", "curved", "round"];
+
 export interface SciFiSettings {
   /** A SCIFI_BACKGROUNDS id, or "custom" for `backgroundUrl` / `backgroundMediaId`. */
   background?: string;
@@ -82,7 +85,10 @@ export interface SciFiSettings {
   secondLight?: string | null;
   /** How brightly lines and text glow, 0–200. Default 100. */
   glow?: number;
-  /** Length of the HUD brackets on the corners of panels and buttons in px, 0–40. Default 14. */
+  /** The shape of panels, buttons and fields: "chamfer" (sci-fi diagonal corners, the default),
+   * "curved" (softly rounded) or "round" (pills and generously rounded panels). */
+  edges?: SciFiEdges;
+  /** Size of the diagonal cut on chamfered corners in px, 4–40. Default 14. */
   edge?: number;
   /** A faint grid over the background. Default off. */
   grid?: boolean;
@@ -98,7 +104,9 @@ const num = (value: number | null | undefined, fallback: number, max: number) =>
 
 export const scifiBackgroundDim = (s: SciFiSettings | null | undefined) => num(s?.backgroundDim, SCIFI_DEFAULTS.backgroundDim, 90);
 export const scifiGlow = (s: SciFiSettings | null | undefined) => num(s?.glow, SCIFI_DEFAULTS.glow, 200);
-export const scifiEdge = (s: SciFiSettings | null | undefined) => num(s?.edge, SCIFI_DEFAULTS.edge, 40);
+export const scifiEdge = (s: SciFiSettings | null | undefined) => Math.max(4, num(s?.edge, SCIFI_DEFAULTS.edge, 40));
+export const scifiEdges = (s: SciFiSettings | null | undefined): SciFiEdges =>
+  SCIFI_EDGES.find((e) => e === s?.edges) ?? "chamfer";
 export const scifiLight = (s: SciFiSettings | null | undefined) => (s?.light && /^#[0-9a-f]{6}$/i.test(s.light) ? s.light : SCIFI_LIGHT);
 export const scifiSecondLight = (s: SciFiSettings | null | undefined) =>
   s?.secondLight && /^#[0-9a-f]{6}$/i.test(s.secondLight) ? s.secondLight : scifiLight(s);
@@ -151,5 +159,6 @@ export function scifiVars(settings: SciFiSettings | null | undefined): Record<st
     "--scifi-light-2": scifiSecondLight(settings),
     "--scifi-glow": (scifiGlow(settings) / 100).toFixed(2),
     "--scifi-edge": `${scifiEdge(settings)}px`,
+    "--scifi-dim": (scifiBackgroundDim(settings) / 100).toFixed(2),
   };
 }

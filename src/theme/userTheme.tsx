@@ -13,7 +13,7 @@ import { aeroUserTheme, resolveAeroColors, type AeroSettings } from "./aeroTheme
 import { tuiStyleOf, tuiUserTheme, tuiVars, type TuiSettings } from "./tuiTheme";
 import { liquidUserTheme, liquidVars, type LiquidSettings } from "./liquidTheme";
 import { LiquidBackdrop } from "./LiquidBackdrop";
-import { scifiUserTheme, scifiVars, type SciFiSettings } from "./scifiTheme";
+import { scifiEdges, scifiUserTheme, scifiVars, type SciFiSettings } from "./scifiTheme";
 import { SciFiBackdrop } from "./SciFiBackdrop";
 import { isSiteThemeLocked, siteThemePartValue, useSite, type SiteTheme, type SiteThemePart } from "../sites/sites";
 import { resolveSitePreference, isSitePreferenceLocked, sitePreferenceValue } from "../sites/preferences";
@@ -519,6 +519,7 @@ const MANAGED_VARS = [
   "--scifi-light-2",
   "--scifi-glow",
   "--scifi-edge",
+  "--scifi-dim",
 ];
 
 export type ComputedVars = Record<string, string>;
@@ -735,6 +736,8 @@ function attributesFor(theme: UserTheme, shell: Record<string, string | null> = 
     "data-aero-ambient": theme.engine === "aero" && theme.aero?.ambient !== false ? "" : null,
     "data-aero-glass": theme.engine === "aero" && theme.aero?.glass !== false ? "" : null,
     "data-neon-scanlines": (flavor === "neon" && theme.neonScanlines) || (theme.engine === "tui" && theme.tui?.scanlines) ? "" : null,
+    "data-scifi-edges": theme.engine === "scifi" ? scifiEdges(theme.scifi) : null,
+    "data-scifi-grid": theme.engine === "scifi" && theme.scifi?.grid ? "" : null,
     "data-scifi-scanlines": theme.engine === "scifi" && theme.scifi?.scanlines ? "" : null,
     "data-liquid-neon": theme.engine === "liquid" && theme.liquid?.neon ? "" : null,
     "data-tui-style": theme.engine === "tui" ? tuiStyleOf(theme.tui) : null,
