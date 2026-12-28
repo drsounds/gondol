@@ -8,6 +8,8 @@ import {
   scifiBackgroundCss,
   scifiBackgroundDim,
   scifiEdge,
+  scifiEdges,
+  SCIFI_EDGES,
   scifiGlow,
   scifiLight,
   scifiSecondLight,
@@ -23,7 +25,7 @@ function swatch(bg: SciFiBackground, light: string): CSSProperties {
   return { backgroundColor: color, backgroundImage: image };
 }
 
-/** Background, the sci-fi light (accent), second light, glow, edge brackets, grid and scanlines. */
+/** Background, the sci-fi light (accent), second light, glow, edge style, grid and scanlines. */
 export function SciFiThemeSettings() {
   const { t } = useI18n();
   const { userTheme, updateUserTheme } = useThemeEditor();
@@ -118,7 +120,20 @@ export function SciFiThemeSettings() {
         </div>
       </div>
       <RangeField label={t("appearance.scifi.glow")} min={0} max={200} value={scifiGlow(scifi)} onChange={(glow) => update({ glow })} />
-      <RangeField label={t("appearance.scifi.edge")} min={0} max={40} value={scifiEdge(scifi)} onChange={(edge) => update({ edge })} />
+      <div className="bungalow-field">
+        <span className="bungalow-label">{t("appearance.scifi.edges")}</span>
+        <div className="palette-grid">
+          {SCIFI_EDGES.map((edges) => (
+            <button key={edges} type="button" className="palette-grid__item" aria-pressed={scifiEdges(scifi) === edges} onClick={() => update({ edges })}>
+              <span className="scifi-edge-swatch" data-edges={edges} aria-hidden />
+              <span className="palette-grid__label">{t(`appearance.scifi.edges.${edges}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {scifiEdges(scifi) === "chamfer" ? (
+        <RangeField label={t("appearance.scifi.edge")} min={4} max={40} value={scifiEdge(scifi)} onChange={(edge) => update({ edge })} />
+      ) : null}
       <label className="bungalow-check">
         <input type="checkbox" checked={!!scifi.grid} onChange={(e) => update({ grid: e.target.checked })} />
         <span>{t("appearance.scifi.grid")}</span>

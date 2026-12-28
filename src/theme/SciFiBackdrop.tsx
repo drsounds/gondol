@@ -1,9 +1,7 @@
-import { useMemo } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo } from "react";
 import { mediaHost } from "../media/host";
 import {
   scifiBackgroundCss,
-  scifiBackgroundDim,
   scifiBackgroundOf,
   scifiLight,
   scifiUsesCustomBackground,
@@ -22,21 +20,23 @@ function useCustomImageSrc(settings: SciFiSettings): string | null {
   return settings.backgroundUrl || null;
 }
 
-/** The sci-fi engine's background: a fixed layer behind the app (see scifiTheme.ts), a built-in
- * one or the user's own image, dimmed, with an optional grid. */
+/** The sci-fi engine's background (see scifiTheme.ts): a built-in one or the user's own image.
+ * It is painted on the page's root element by scifi.css from two variables set here, never by a
+ * layer of its own, so no panel, stacking context or overflow can hide it. Renders nothing. */
 export function SciFiBackdrop({ settings }: { settings: SciFiSettings }) {
   const customSrc = useCustomImageSrc(settings);
-  if (typeof document === "undefined") return null;
   const bg = scifiBackgroundOf(settings);
   const { image, color } = scifiBackgroundCss(bg, scifiLight(settings));
-  const style = customSrc
-    ? { backgroundColor: "#02040b", backgroundImage: `url("${customSrc.replace(/"/g, "%22")}")`, backgroundPosition: "center", backgroundSize: "cover" }
-    : { backgroundColor: color, backgroundImage: image };
-  return createPortal(
-    <div className="scifi-backdrop" aria-hidden="true" data-grid={settings.grid ? "" : undefined}>
-      <div className="scifi-backdrop__image" style={style} />
-      <div className="scifi-backdrop__dim" style={{ opacity: scifiBackgroundDim(settings) / 100 }} />
-    </div>,
-    document.body,
-  );
+  const imageValue = customSrc ? `url("${customSrc.replace(/["\\\n]/g, (c) => encodeURIComponent(c))}")` : image;
+  const colorValue = customSrc ? "#02040b" : color;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--scifi-bg-image", imageValue);
+    root.style.setProperty("--scifi-bg-color", colorValue);
+    return () => {
+      root.style.removeProperty("--scifi-bg-image");
+      root.style.removeProperty("--scifi-bg-color");
+    };
+  }, [imageValue, colorValue]);
+  return null;
 }
